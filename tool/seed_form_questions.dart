@@ -459,6 +459,16 @@ bool? _boolField(Object? field) {
 }
 
 Future<String> _resolveAccessToken() async {
+  for (final key in const [
+    'GOOGLE_OAUTH_ACCESS_TOKEN',
+    'FIREBASE_ACCESS_TOKEN',
+  ]) {
+    final fromEnv = Platform.environment[key];
+    if (fromEnv != null && fromEnv.trim().isNotEmpty) {
+      return fromEnv.trim();
+    }
+  }
+
   final credPath = Platform.environment['GOOGLE_APPLICATION_CREDENTIALS'];
   if (credPath != null && credPath.isNotEmpty) {
     final file = File(credPath);
@@ -488,7 +498,8 @@ Future<String> _resolveAccessToken() async {
 
   stderr.writeln(
     'Não foi possível obter access token. Faça '
-    '`gcloud auth application-default login` ou defina '
+    '`gcloud auth application-default login`, defina '
+    'GOOGLE_OAUTH_ACCESS_TOKEN / FIREBASE_ACCESS_TOKEN, ou '
     'FIRESTORE_EMULATOR_HOST.',
   );
   exit(1);
