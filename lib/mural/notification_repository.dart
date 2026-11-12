@@ -53,6 +53,8 @@ class NotificationRepository implements NotificationsRepository {
       'body': body,
       'createdAt': FieldValue.serverTimestamp(),
       'userId': (userId == null || userId.isEmpty) ? broadcastUserId : userId,
+      // Worker Dart (tool/fcm_push_worker.dart) polls pending and sends FCM.
+      'fcmStatus': 'pending',
     };
     if (emitted != null) {
       payload['emittedAt'] = Timestamp.fromDate(emitted);

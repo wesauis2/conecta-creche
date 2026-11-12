@@ -18,6 +18,11 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:conecta_creche/fcm/fcm_delivery_status.dart';
+
+import 'lib/fcm_http_v1.dart';
+import 'lib/google_access_token.dart';
+
 Future<void> main(List<String> args) async {
   final parsed = _parseArgs(args);
   if (parsed.showHelp) {
@@ -57,13 +62,18 @@ Future<void> main(List<String> args) async {
     if (accessToken == null || accessToken.isEmpty) {
       stdout.writeln(
         'Sem credencial Admin/ADC: push FCM omitido '
-        '(só registro no feed).',
+        '(doc fica pending para o worker).',
       );
       exit(0);
     }
     if (tokens.isEmpty) {
+      await client.markDelivery(
+        notificationId,
+        status: FcmDeliveryStatus.skipped,
+        error: 'no device tokens',
+      );
       stdout.writeln(
-        'Nenhum device token: push omitido (doc já no feed).',
+        'Nenhum device token: marcado skipped (doc já no feed).',
       );
       exit(0);
     }
@@ -91,7 +101,16 @@ Future<void> main(List<String> args) async {
         stdout.writeln('FCM falhou / omitido para token.');
       }
     }
-    stdout.writeln('Envios aceitos: $ok/${tokens.length}');
+    final status = resolveDeliveryStatus(
+      tokenCount: tokens.length,
+      successCount: ok,
+    );
+    await client.markDelivery(
+      notificationId,
+      status: status,
+      error: status == FcmDeliveryStatus.failed ? 'fcm send rejected' : null,
+    );
+    stdout.writeln('Envios aceitos: $ok/${tokens.length} -> ${status.firestoreValue}');
   } finally {
     client.close();
   }
@@ -186,53 +205,6 @@ Sem GOOGLE_APPLICATION_CREDENTIALS / ADC: só grava o doc no feed.
 ''');
 }
 
-/// Envio FCM HTTP v1. Retorna false em qualquer falha (não lança).
-Future<bool> sendFcmHttpV1({
-  required String projectId,
-  required String accessToken,
-  required String token,
-  required String title,
-  required String body,
-  Map<String, String> data = const {},
-}) async {
-  final uri = Uri.parse(
-    'https://fcm.googleapis.com/v1/projects/$projectId/messages:send',
-  );
-  final payload = {
-    'message': {
-      'token': token,
-      'notification': {'title': title, 'body': body},
-      if (data.isNotEmpty) 'data': data,
-      'android': {
-        'priority': 'HIGH',
-        'notification': {
-          'channel_id': 'conecta_creche_default',
-        },
-      },
-    },
-  };
-
-  final client = HttpClient();
-  try {
-    final req = await client.postUrl(uri);
-    req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $accessToken');
-    req.headers.contentType = ContentType.json;
-    req.add(utf8.encode(jsonEncode(payload)));
-    final res = await req.close();
-    final text = await res.transform(utf8.decoder).join();
-    if (res.statusCode >= 200 && res.statusCode < 300) {
-      return true;
-    }
-    stderr.writeln('FCM HTTP ${res.statusCode}: $text');
-    return false;
-  } on Object catch (error) {
-    stderr.writeln('FCM erro: $error');
-    return false;
-  } finally {
-    client.close(force: true);
-  }
-}
-
 class LabFirestoreClient {
   LabFirestoreClient._({
     required this.baseUrl,
@@ -276,7 +248,13 @@ class LabFirestoreClient {
       exit(0);
     }
 
-    final token = await _resolveAccessToken();
+    final token = await resolveGoogleAccessToken();
+    if (token == null || token.isEmpty) {
+      stderr.writeln(
+        'Aviso: sem access token (gcloud ADC / service account). '
+        'Persistência do feed pode falhar; FCM será omitido.',
+      );
+    }
     final base =
         'https://firestore.googleapis.com/v1/projects/$projectId/databases/(default)/documents';
     return LabFirestoreClient._(
@@ -302,6 +280,9 @@ class LabFirestoreClient {
       'body': {'stringValue': body},
       'emittedAt': {'timestampValue': now},
       'createdAt': {'timestampValue': now},
+      'fcmStatus': {
+        'stringValue': FcmDeliveryStatus.pending.firestoreValue,
+      },
     };
     if (userId != null && userId.isNotEmpty) {
       fields['userId'] = {'stringValue': userId};
@@ -357,34 +338,44 @@ class LabFirestoreClient {
     return tokens;
   }
 
+  Future<void> markDelivery(
+    String id, {
+    required FcmDeliveryStatus status,
+    String? error,
+  }) async {
+    final now = DateTime.now().toUtc().toIso8601String();
+    final fields = <String, dynamic>{
+      'fcmStatus': {'stringValue': status.firestoreValue},
+      'fcmAttemptedAt': {'timestampValue': now},
+    };
+    if (error != null && error.isNotEmpty) {
+      fields['fcmError'] = {'stringValue': error};
+    } else {
+      fields['fcmError'] = {'nullValue': null};
+    }
+    final mask = [
+      'fcmStatus',
+      'fcmAttemptedAt',
+      'fcmError',
+    ].map(Uri.encodeQueryComponent).join('&updateMask.fieldPaths=');
+    final uri = Uri.parse(
+      '$baseUrl/notifications/$id?updateMask.fieldPaths=$mask',
+    );
+    final req = await _http.openUrl('PATCH', uri);
+    _auth(req);
+    req.headers.contentType = ContentType.json;
+    req.add(utf8.encode(jsonEncode({'fields': fields})));
+    final res = await req.close();
+    final text = await res.transform(utf8.decoder).join();
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      stderr.writeln('markDelivery ${res.statusCode}: $text');
+    }
+  }
+
   void _auth(HttpClientRequest req) {
     final token = accessToken;
     if (token != null && token.isNotEmpty) {
       req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
     }
   }
-}
-
-Future<String?> _resolveAccessToken() async {
-  final credPath = Platform.environment['GOOGLE_APPLICATION_CREDENTIALS'];
-  if (credPath != null && credPath.isNotEmpty) {
-    // Prefer gcloud ADC helper for SA + user creds alike.
-  }
-  try {
-    final result = await Process.run(
-      'gcloud',
-      ['auth', 'application-default', 'print-access-token'],
-      runInShell: true,
-    );
-    if (result.exitCode == 0) {
-      final token = (result.stdout as String).trim();
-      if (token.isNotEmpty) return token;
-    }
-  } on Object catch (_) {}
-
-  stderr.writeln(
-    'Aviso: sem access token (gcloud ADC / service account). '
-    'Persistência do feed pode falhar em produção; FCM será omitido.',
-  );
-  return null;
 }

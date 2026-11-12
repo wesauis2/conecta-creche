@@ -354,11 +354,13 @@ note "• Cloud Storage for Firebase exige plano Blaze (billing) - indisponível
 note "• Anexos desta leva ficam no Firestore (bytes/base64 no documento), não no Storage."
 note "• Não faça upgrade para Blaze só por causa de push."
 printf '\n'
-say "Envio server-side no lab (opcional, sem deploy automático):"
-note "• Caminho mínimo: ./sh/send-fcm-notification.sh (dart run tool/send_fcm_notification.dart) com ADC/service account."
-note "• Sem credencial: o script só grava o doc em notifications/ (feed) e omite o push."
-note "• Cloud Functions / Callable: opcional e tipicamente Blaze - só se o lab precisar."
-note "• Preferir o caminho que não force Blaze; sem FCM configurado o app só usa o feed notifications/."
+say "Envio server-side no lab (Spark - sem Cloud Functions):"
+note "• Recomendado: ./sh/run-fcm-push-worker.sh - poll contínuo de notifications com fcmStatus=pending + FCM HTTP v1 (ADC/service account)."
+note "• One-shot: ./sh/send-fcm-notification.sh (dart run tool/send_fcm_notification.dart) para lab pontual."
+note "• O app cliente só grava o feed (fcmStatus=pending); o worker marca sent|failed|skipped."
+note "• Sem credencial: o feed continua; push fica pending até o worker ter ADC."
+note "• Cloud Functions / Callable: opcional e tipicamente Blaze - não necessário no Spark."
+note "• Preferir worker Dart local; sem FCM o app só usa o feed notifications/."
 pause "Notas de canal e Spark vs Blaze lidas?"
 
 # ── 7. FlutterFire configure (opcional) ─────────────────────────────────

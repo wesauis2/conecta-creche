@@ -13,7 +13,7 @@ void main() {
     repository = NotificationRepository(firestore: firestore);
   });
 
-  test('create persists title, body and date without FCM fields', () async {
+  test('create persists title, body, date and fcmStatus pending', () async {
     final emitted = DateTime.utc(2026, 11, 2, 10);
 
     final id = await repository.createNotification(
@@ -37,6 +37,7 @@ void main() {
       (data['emittedAt'] as Timestamp).toDate().isAtSameMomentAs(emitted),
       isTrue,
     );
+    expect(data['fcmStatus'], 'pending');
     expect(data.containsKey('fcm'), isFalse);
     expect(data.containsKey('sent'), isFalse);
   });
