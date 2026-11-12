@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../forms/form_answer_editor.dart';
 import '../forms/form_media_answer.dart';
-import '../forms/form_media_field.dart';
 import '../forms/form_question.dart';
 import '../forms/form_question_repository.dart';
 import '../presence/presence_answer.dart';
@@ -43,6 +43,7 @@ class _ExitFormScreenState extends State<ExitFormScreen> {
   final Map<String, Object?> _drafts = {};
   final Map<String, TextEditingController> _textControllers = {};
   final Set<String> _explicitGestures = {};
+  final Set<String> _expandedOptionalIds = {};
 
   @override
   void initState() {
@@ -69,19 +70,18 @@ class _ExitFormScreenState extends State<ExitFormScreen> {
       if (!mounted) {
         return;
       }
-      // Prefill required choice defaults so Confirm is enabled without an
-      // extra tap (default visual = persisted for non-optional saida).
+      // Prefill required saida choice defaults (always selected -> always saved).
+      // Optional stays empty until the caregiver expands and answers.
       for (final q in questions) {
-        if (!q.flags.saida || q.flags.optional) {
+        if (!q.flags.saida) {
           continue;
         }
         if (_answerFor(answers, q.id) != null) {
           continue;
         }
-        if ((q.kind == FormQuestionKind.choice ||
-                q.kind == FormQuestionKind.choiceOther) &&
-            q.defaultOptionId != null) {
-          _drafts[q.id] = q.defaultOptionId;
+        final initial = initialSelectedOptionId(q, applyDefaults: true);
+        if (initial != null) {
+          _drafts[q.id] = initial;
         }
       }
       if (!mounted) {
@@ -398,7 +398,7 @@ class _ExitFormScreenState extends State<ExitFormScreen> {
     }
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
-      child: _AnswerEditor(
+      child: FormAnswerEditor(
         question: question,
         selectedOptionId: _draftOptionId(question),
         textController: _controllerFor(question.id),
@@ -458,12 +458,25 @@ class _ExitFormScreenState extends State<ExitFormScreen> {
         ),
       );
     }
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: _AnswerEditor(
+
+    final expanded = _expandedOptionalIds.contains(question.id);
+    return CollapsibleFormQuestion(
+      question: question,
+      expanded: expanded,
+      subtitle: 'Opcional',
+      onToggle: () {
+        setState(() {
+          if (expanded) {
+            _expandedOptionalIds.remove(question.id);
+          } else {
+            _expandedOptionalIds.add(question.id);
+          }
+        });
+      },
+      editor: FormAnswerEditor(
         question: question,
-        labelSuffix: ' (opcional)',
-        selectedOptionId: null,
+        showPrompt: false,
+        selectedOptionId: _draftOptionId(question),
         textController: _controllerFor(question.id),
         mediaValue: FormMediaAnswer.tryParse(_drafts[question.id]),
         onChoice: (optionId) {
@@ -491,6 +504,7 @@ class _ExitFormScreenState extends State<ExitFormScreen> {
           setState(() {
             if (media == null) {
               _drafts.remove(question.id);
+              _explicitGestures.remove(question.id);
             } else {
               _drafts[question.id] = media.toMap();
               _explicitGestures.add(question.id);
@@ -498,100 +512,6 @@ class _ExitFormScreenState extends State<ExitFormScreen> {
           });
         },
       ),
-    );
-  }
-}
-
-class _AnswerEditor extends StatelessWidget {
-  const _AnswerEditor({
-    required this.question,
-    required this.textController,
-    required this.onChoice,
-    required this.onChoiceOther,
-    required this.onText,
-    required this.onMedia,
-    this.mediaValue,
-    this.selectedOptionId,
-    this.labelSuffix = '',
-  });
-
-  final FormQuestion question;
-  final String? selectedOptionId;
-  final TextEditingController textController;
-  final FormMediaAnswer? mediaValue;
-  final void Function(String optionId) onChoice;
-  final void Function(String optionId, String otherText) onChoiceOther;
-  final ValueChanged<String> onText;
-  final ValueChanged<FormMediaAnswer?> onMedia;
-  final String labelSuffix;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          '${question.prompt}$labelSuffix',
-          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-        ),
-        const SizedBox(height: 8),
-        switch (question.kind) {
-          FormQuestionKind.choice || FormQuestionKind.choiceOther => Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: question.options.map((option) {
-                    final selected = selectedOptionId == option.id;
-                    return ChoiceChip(
-                      label: Text(option.label),
-                      selected: selected,
-                      onSelected: (_) {
-                        if (question.kind == FormQuestionKind.choiceOther) {
-                          onChoiceOther(option.id, textController.text);
-                        } else {
-                          onChoice(option.id);
-                        }
-                      },
-                    );
-                  }).toList(),
-                ),
-                if (question.kind == FormQuestionKind.choiceOther) ...[
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: textController,
-                    decoration: const InputDecoration(
-                      labelText: 'Outra (texto livre)',
-                    ),
-                    onChanged: (text) {
-                      final optionId = selectedOptionId;
-                      if (optionId != null) {
-                        onChoiceOther(optionId, text);
-                      }
-                    },
-                  ),
-                ],
-              ],
-            ),
-          FormQuestionKind.text => TextField(
-              controller: textController,
-              maxLines: 3,
-              decoration: const InputDecoration(labelText: 'Resposta'),
-              onChanged: onText,
-            ),
-          FormQuestionKind.image ||
-          FormQuestionKind.audio ||
-          FormQuestionKind.video =>
-            FormMediaField(
-              kind: question.kind,
-              value: mediaValue,
-              onChanged: onMedia,
-            ),
-        },
-      ],
     );
   }
 }

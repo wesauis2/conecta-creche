@@ -99,10 +99,21 @@ void main() {
 
     expect(find.textContaining('Saída · Sofia'), findsOneWidget);
     expect(find.text('Humor na saída?'), findsOneWidget);
-    expect(find.textContaining('Observação opcional'), findsOneWidget);
+    expect(find.text('Observação opcional'), findsOneWidget);
     expect(find.textContaining('ciência'), findsWidgets);
     expect(find.text('Temperatura?'), findsOneWidget);
     expect(find.textContaining('Já registrado'), findsOneWidget);
+
+    // Required saida starts with default selected; optional is collapsed.
+    final bemChip = tester.widget<ChoiceChip>(
+      find.widgetWithText(ChoiceChip, 'Bem'),
+    );
+    expect(bemChip.selected, isTrue);
+    expect(find.byType(TextField), findsNothing);
+
+    await tester.tap(find.text('Observação opcional'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
 
     await tester.tap(find.widgetWithText(ChoiceChip, 'Mal'));
     await tester.pumpAndSettle();

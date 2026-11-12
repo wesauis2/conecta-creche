@@ -52,6 +52,7 @@ void main() {
         FormQuestionOption(id: 'sim', label: 'Sim'),
         FormQuestionOption(id: 'nao', label: 'Não'),
       ],
+      defaultOptionId: 'nao',
       flags: const FormQuestionFlags(duranteDia: true, incident: true),
       createdBy: 'u1',
     );
@@ -94,16 +95,23 @@ void main() {
     expect(find.text('Temperatura?'), findsOneWidget);
     expect(find.text('Nota oculta'), findsNothing);
     expect(find.text('Só na saída'), findsNothing);
+    expect(find.byType(Card), findsNothing);
+
+    // Occurrence treats everything as optional: no chip pre-selected.
+    for (final chip in tester.widgetList<ChoiceChip>(find.byType(ChoiceChip))) {
+      expect(chip.selected, isFalse);
+    }
+    expect(tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Registrar'),
+    ).onPressed, isNull);
 
     await tester.tap(find.text('Mais perguntas'));
     await tester.pumpAndSettle();
     expect(find.text('Nota oculta'), findsOneWidget);
 
-    await tester.tap(find.text('Temperatura?'));
-    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ChoiceChip, 'Sim'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Salvar'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Registrar'));
     await tester.pumpAndSettle();
 
     final answers =
@@ -138,5 +146,59 @@ void main() {
 
     expect(find.text('Machucou?'), findsOneWidget);
     expect(find.textContaining('Ocorrência · Ana'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Registrar'), findsOneWidget);
+  });
+
+  testWidgets(
+      'occurrence never preselects; optional stays collapsed until tapped',
+      (tester) async {
+    await formQuestionRepository.createQuestion(
+      prompt: 'Comeu?',
+      kind: FormQuestionKind.choice,
+      options: const [
+        FormQuestionOption(id: 'sim', label: 'Sim'),
+        FormQuestionOption(id: 'nao', label: 'Não'),
+      ],
+      defaultOptionId: 'sim',
+      flags: const FormQuestionFlags(duranteDia: true),
+      createdBy: 'u1',
+    );
+    await formQuestionRepository.createQuestion(
+      prompt: 'Anexo?',
+      kind: FormQuestionKind.choice,
+      options: const [
+        FormQuestionOption(id: 'sim', label: 'Sim'),
+        FormQuestionOption(id: 'nao', label: 'Não'),
+      ],
+      defaultOptionId: 'sim',
+      flags: const FormQuestionFlags(duranteDia: true, optional: true),
+      createdBy: 'u1',
+    );
+
+    await tester.pumpWidget(
+      _wrap(
+        OccurrenceFormScreen(
+          profile: _profile(),
+          recordId: 'rec-1',
+          childName: 'Ana',
+          formQuestionRepository: formQuestionRepository,
+          presenceRepository: presenceRepository,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Comeu?'), findsOneWidget);
+    expect(find.text('Anexo?'), findsOneWidget);
+    // Optional collapsed: its chips are not visible yet.
+    expect(find.byType(ChoiceChip), findsNWidgets(2));
+
+    await tester.tap(find.text('Anexo?'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ChoiceChip), findsNWidgets(4));
+
+    for (final chip in tester.widgetList<ChoiceChip>(find.byType(ChoiceChip))) {
+      expect(chip.selected, isFalse);
+    }
   });
 }

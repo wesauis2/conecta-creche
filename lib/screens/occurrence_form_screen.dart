@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
 
+import '../forms/form_answer_editor.dart';
 import '../forms/form_media_answer.dart';
-import '../forms/form_media_field.dart';
 import '../forms/form_question.dart';
 import '../forms/form_question_repository.dart';
 import '../presence/presence_answer.dart';
 import '../presence/presence_repository.dart';
 import '../users/user_profile.dart';
 
-/// Fluxo curto "durante o dia": lista filtrada (`durante_dia`, sem ocultas);
-/// ocultas acessíveis sob demanda. Cada submit grava um answer object no
-/// registro aberto. Ver docs/requisitos/presenca-rotina.md.
+/// Fluxo "durante o dia": lista `durante_dia` com campos inline (sem card).
+/// Tudo é tratado como opcional - sem seleção padrão; só grava o que o
+/// cuidador tocou. Opcionais do template ficam colapsadas até o tap.
+/// Um único "Registrar" no rodapé persiste os answers respondidos.
 class OccurrenceFormScreen extends StatefulWidget {
   const OccurrenceFormScreen({
     super.key,
@@ -33,56 +34,242 @@ class OccurrenceFormScreen extends StatefulWidget {
 
 class _OccurrenceFormScreenState extends State<OccurrenceFormScreen> {
   bool _showHidden = false;
+  bool _submitting = false;
+  final Map<String, Object?> _drafts = {};
+  final Map<String, TextEditingController> _textControllers = {};
+  final Set<String> _explicitGestures = {};
+  final Set<String> _expandedOptionalIds = {};
 
-  Future<void> _answerQuestion(FormQuestion question) async {
-    final value = await showDialog<Object?>(
-      context: context,
-      builder: (context) => _AnswerValueDialog(question: question),
+  @override
+  void dispose() {
+    for (final c in _textControllers.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  TextEditingController _controllerFor(String questionId) {
+    return _textControllers.putIfAbsent(
+      questionId,
+      () => TextEditingController(),
     );
-    if (value == null || !mounted) {
-      // Dialog cancelled, or optional without explicit persistable value.
-      return;
+  }
+
+  String? _draftOptionId(FormQuestion question) {
+    final draft = _drafts[question.id];
+    if (draft is String) {
+      return draft;
     }
-    // Sentinel for optional questions that were explicitly dismissed without
-    // answering: dialog returns false -> don't persist.
-    if (identical(value, _AnswerValueDialog.cancelled)) {
+    if (draft is Map && draft['optionId'] is String) {
+      return draft['optionId'] as String;
+    }
+    return null;
+  }
+
+  Object? _valueFor(FormQuestion question) {
+    return switch (question.kind) {
+      FormQuestionKind.choice => _drafts[question.id],
+      FormQuestionKind.choiceOther => _drafts[question.id],
+      FormQuestionKind.text =>
+        _controllerFor(question.id).text.trim().isEmpty
+            ? null
+            : _controllerFor(question.id).text.trim(),
+      FormQuestionKind.image ||
+      FormQuestionKind.audio ||
+      FormQuestionKind.video =>
+        _drafts[question.id],
+    };
+  }
+
+  bool _isAnswered(FormQuestion question) {
+    if (!_explicitGestures.contains(question.id)) {
+      return false;
+    }
+    final value = _valueFor(question);
+    if (value == null) {
+      return false;
+    }
+    if (value is String && value.trim().isEmpty) {
+      return false;
+    }
+    if (question.kind == FormQuestionKind.choice ||
+        question.kind == FormQuestionKind.choiceOther) {
+      return _draftOptionId(question) != null;
+    }
+    if (question.kind.isMedia) {
+      return FormMediaAnswer.tryParse(value) != null;
+    }
+    return true;
+  }
+
+  List<FormQuestion> _answeredAmong(List<FormQuestion> questions) {
+    return questions.where(_isAnswered).toList();
+  }
+
+  Future<void> _submit(List<FormQuestion> visible) async {
+    final toSave = _answeredAmong(visible);
+    if (toSave.isEmpty || _submitting) {
+      if (toSave.isEmpty && mounted) {
+        Navigator.of(context).pop();
+      }
       return;
     }
 
+    setState(() => _submitting = true);
     try {
-      await widget.presenceRepository.registerAnswer(
-        recordId: widget.recordId,
-        question: question,
-        value: value,
-        recordedPhase: RecordedPhase.duranteDia,
-        createdBy: widget.profile.uid,
+      var hadIncident = false;
+      for (final question in toSave) {
+        final value = _valueFor(question);
+        if (value == null) {
+          continue;
+        }
+        await widget.presenceRepository.registerAnswer(
+          recordId: widget.recordId,
+          question: question,
+          value: value,
+          recordedPhase: RecordedPhase.duranteDia,
+          createdBy: widget.profile.uid,
+        );
+        if (question.flags.incident) {
+          hadIncident = true;
+        }
+      }
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            hadIncident
+                ? 'Ocorrência registrada (inclui incidente).'
+                : 'Ocorrência registrada.',
+          ),
+        ),
       );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              question.flags.incident
-                  ? 'Incidente registrado.'
-                  : 'Ocorrência registrada.',
-            ),
-          ),
-        );
-      }
+      Navigator.of(context).pop(true);
     } on PresenceRecordClosedException {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Registro já fechado; não é possível registrar.'),
-          ),
-        );
+      if (!mounted) {
+        return;
       }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Registro já fechado; não é possível registrar.'),
+        ),
+      );
     } on Object catch (error) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Não foi possível salvar: $error')),
+      );
+    } finally {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Não foi possível salvar: $error')),
-        );
+        setState(() => _submitting = false);
       }
     }
+  }
+
+  void _onChoice(FormQuestion question, String optionId) {
+    setState(() {
+      _drafts[question.id] = optionId;
+      _explicitGestures.add(question.id);
+    });
+  }
+
+  void _onChoiceOther(
+    FormQuestion question,
+    String optionId,
+    String otherText,
+  ) {
+    setState(() {
+      _drafts[question.id] = <String, dynamic>{
+        'optionId': optionId,
+        if (otherText.trim().isNotEmpty) 'otherText': otherText.trim(),
+      };
+      _explicitGestures.add(question.id);
+    });
+  }
+
+  void _onText(FormQuestion question, String text) {
+    setState(() {
+      _drafts[question.id] = text;
+      _explicitGestures.add(question.id);
+    });
+  }
+
+  void _onMedia(FormQuestion question, FormMediaAnswer? media) {
+    setState(() {
+      if (media == null) {
+        _drafts.remove(question.id);
+        _explicitGestures.remove(question.id);
+      } else {
+        _drafts[question.id] = media.toMap();
+        _explicitGestures.add(question.id);
+      }
+    });
+  }
+
+  Widget _editor(FormQuestion question, {required bool showPrompt}) {
+    return FormAnswerEditor(
+      question: question,
+      showPrompt: showPrompt,
+      selectedOptionId: _draftOptionId(question),
+      textController: _controllerFor(question.id),
+      mediaValue: FormMediaAnswer.tryParse(_drafts[question.id]),
+      onChoice: (optionId) => _onChoice(question, optionId),
+      onChoiceOther: (optionId, otherText) =>
+          _onChoiceOther(question, optionId, otherText),
+      onText: (text) => _onText(question, text),
+      onMedia: (media) => _onMedia(question, media),
+    );
+  }
+
+  Widget _buildQuestion(FormQuestion question) {
+    final optional = question.flags.optional;
+    final incidentLabel = question.flags.incident ? 'Incidente' : null;
+
+    if (optional) {
+      final expanded = _expandedOptionalIds.contains(question.id);
+      return CollapsibleFormQuestion(
+        question: question,
+        expanded: expanded,
+        subtitle: [
+          'Opcional',
+          ?incidentLabel,
+        ].join(' · '),
+        onToggle: () {
+          setState(() {
+            if (expanded) {
+              _expandedOptionalIds.remove(question.id);
+            } else {
+              _expandedOptionalIds.add(question.id);
+            }
+          });
+        },
+        editor: _editor(question, showPrompt: false),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (incidentLabel != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                incidentLabel,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+              ),
+            ),
+          _editor(question, showPrompt: true),
+        ],
+      ),
+    );
   }
 
   @override
@@ -113,7 +300,8 @@ class _OccurrenceFormScreenState extends State<OccurrenceFormScreen> {
           final all = snapshot.data!;
           final shortList = all
               .where(
-                (q) => q.matchesCaregiverView(FormCaregiverViewFilter.duranteDia),
+                (q) =>
+                    q.matchesCaregiverView(FormCaregiverViewFilter.duranteDia),
               )
               .toList();
           final hidden = all
@@ -127,210 +315,81 @@ class _OccurrenceFormScreenState extends State<OccurrenceFormScreen> {
             if (_showHidden) ...hidden.where((q) => !shortList.contains(q)),
           ];
 
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          final hasAnswer = visible.any(_isAnswered);
+
+          return Column(
             children: [
-              Text(
-                'Selecione o que ocorreu. Incidentes ficam marcados.',
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 12),
-              if (visible.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24),
-                  child: Text(
-                    'Nenhuma pergunta configurada para durante o dia.\n'
-                    'Gestão pode cadastrar em Formulários.',
-                    textAlign: TextAlign.center,
-                  ),
-                )
-              else
-                ...visible.map((question) {
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: ListTile(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        side: BorderSide(
-                          color: Theme.of(context).colorScheme.outlineVariant,
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  children: [
+                    Text(
+                      'Toque nas respostas que deseja registrar. '
+                      'Só o que for respondido é salvo.',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: 16),
+                    if (visible.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 24),
+                        child: Text(
+                          'Nenhuma pergunta configurada para durante o dia.\n'
+                          'Gestão pode cadastrar em Formulários.',
+                          textAlign: TextAlign.center,
+                        ),
+                      )
+                    else
+                      ...visible.map(_buildQuestion),
+                    if (hidden.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: () =>
+                            setState(() => _showHidden = !_showHidden),
+                        child: Text(
+                          _showHidden
+                              ? 'Ocultar mais perguntas'
+                              : 'Mais perguntas',
                         ),
                       ),
-                      title: Text(question.prompt),
-                      subtitle: question.flags.incident
-                          ? const Text('Incidente')
-                          : (question.flags.optional
-                              ? const Text('Opcional')
-                              : null),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => _answerQuestion(question),
-                    ),
-                  );
-                }),
-              if (hidden.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                TextButton(
-                  onPressed: () => setState(() => _showHidden = !_showHidden),
-                  child: Text(
-                    _showHidden ? 'Ocultar mais perguntas' : 'Mais perguntas',
+                    ],
+                  ],
+                ),
+              ),
+              SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton(
+                        onPressed: _submitting
+                            ? null
+                            : () => Navigator.of(context).pop(),
+                        child: const Text('Cancelar'),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        onPressed: hasAnswer && !_submitting
+                            ? () => _submit(visible)
+                            : null,
+                        child: _submitting
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Text('Registrar'),
+                      ),
+                    ],
                   ),
                 ),
-              ],
+              ),
             ],
           );
         },
       ),
-    );
-  }
-}
-
-/// Dialog to collect a value for one [FormQuestion]. Returns the value to
-/// persist, or [_AnswerValueDialog.cancelled] when the user backs out.
-class _AnswerValueDialog extends StatefulWidget {
-  const _AnswerValueDialog({required this.question});
-
-  /// Sentinel so optional/cancel paths don't collide with a legitimate null
-  /// (we never persist null from this dialog).
-  static final Object cancelled = Object();
-
-  final FormQuestion question;
-
-  @override
-  State<_AnswerValueDialog> createState() => _AnswerValueDialogState();
-}
-
-class _AnswerValueDialogState extends State<_AnswerValueDialog> {
-  late String? _optionId;
-  late final TextEditingController _textController;
-  late final TextEditingController _otherController;
-  FormMediaAnswer? _media;
-  bool _explicitGesture = false;
-
-  FormQuestion get question => widget.question;
-
-  @override
-  void initState() {
-    super.initState();
-    _optionId = question.flags.optional ? null : question.defaultOptionId;
-    _textController = TextEditingController();
-    _otherController = TextEditingController();
-  }
-
-  @override
-  void dispose() {
-    _textController.dispose();
-    _otherController.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    if (!question.flags.shouldPersistAnswer(explicitGesture: _explicitGesture)) {
-      // Optional without gesture: close without persisting.
-      Navigator.of(context).pop(_AnswerValueDialog.cancelled);
-      return;
-    }
-
-    final Object? value = switch (question.kind) {
-      FormQuestionKind.choice => _optionId,
-      FormQuestionKind.choiceOther => () {
-          final other = _otherController.text.trim();
-          return <String, dynamic>{
-            'optionId': _optionId,
-            if (other.isNotEmpty) 'otherText': other,
-          };
-        }(),
-      FormQuestionKind.text => _textController.text.trim(),
-      FormQuestionKind.image ||
-      FormQuestionKind.audio ||
-      FormQuestionKind.video =>
-        _media?.toMap(),
-    };
-
-    if (question.kind == FormQuestionKind.choice && _optionId == null) {
-      return;
-    }
-    if (question.kind == FormQuestionKind.choiceOther && _optionId == null) {
-      return;
-    }
-    if (value is String && value.isEmpty) {
-      return;
-    }
-    if (question.kind.isMedia && value == null) {
-      return;
-    }
-
-    Navigator.of(context).pop(value);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(question.prompt),
-      content: SingleChildScrollView(
-        child: switch (question.kind) {
-          FormQuestionKind.choice || FormQuestionKind.choiceOther => Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: question.options.map((option) {
-                    final selected = _optionId == option.id;
-                    return ChoiceChip(
-                      label: Text(option.label),
-                      selected: selected,
-                      onSelected: (_) => setState(() {
-                        _optionId = option.id;
-                        _explicitGesture = true;
-                      }),
-                    );
-                  }).toList(),
-                ),
-                if (question.kind == FormQuestionKind.choiceOther) ...[
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _otherController,
-                    decoration: const InputDecoration(
-                      labelText: 'Outra (texto livre)',
-                    ),
-                    onChanged: (_) => setState(() => _explicitGesture = true),
-                  ),
-                ],
-              ],
-            ),
-          FormQuestionKind.text => TextField(
-              controller: _textController,
-              autofocus: true,
-              maxLines: 3,
-              decoration: const InputDecoration(labelText: 'Resposta'),
-              onChanged: (_) => setState(() => _explicitGesture = true),
-            ),
-          FormQuestionKind.image ||
-          FormQuestionKind.audio ||
-          FormQuestionKind.video =>
-            FormMediaField(
-              kind: question.kind,
-              value: _media,
-              onChanged: (media) => setState(() {
-                _media = media;
-                if (media != null) {
-                  _explicitGesture = true;
-                }
-              }),
-            ),
-        },
-      ),
-      actions: [
-        TextButton(
-          onPressed: () =>
-              Navigator.of(context).pop(_AnswerValueDialog.cancelled),
-          child: const Text('Cancelar'),
-        ),
-        FilledButton(
-          onPressed: _submit,
-          child: const Text('Salvar'),
-        ),
-      ],
     );
   }
 }
