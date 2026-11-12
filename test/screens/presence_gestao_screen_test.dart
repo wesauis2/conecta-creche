@@ -310,4 +310,30 @@ void main() {
       expect(find.text('Lara'), findsOneWidget);
     });
   });
+
+  group('Registrar day operation', () {
+    testWidgets('opens the day screen for the selected day', (tester) async {
+      await childRepository.createChild(name: 'Sofia', createdBy: 'u1');
+      await pumpScreen(tester);
+
+      await tester.tap(find.byKey(const ValueKey('gestao-registrar')));
+      await tester.pumpAndSettle();
+
+      // Day operational surface: Nova + chip "Todos" exist only on
+      // PresenceDayScreen (gestão uses FilterChips Presentes/Saíram).
+      expect(find.widgetWithText(TextButton, 'Nova'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, 'Todos'), findsOneWidget);
+    });
+
+    testWidgets('admin can also open the day screen via Registrar',
+        (tester) async {
+      await pumpScreen(tester, role: UserRole.admin);
+
+      await tester.tap(find.byKey(const ValueKey('gestao-registrar')));
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(TextButton, 'Nova'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, 'Todos'), findsOneWidget);
+    });
+  });
 }

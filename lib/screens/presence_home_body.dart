@@ -16,7 +16,8 @@ import 'presence_gestao_screen.dart';
 /// Depends on [profile] and the presence repos (no `GoogleAuthService`), so
 /// it can be widget-tested without Firebase Auth. Optional [userRepository]
 /// enables vínculos child↔responsável na tela Crianças (gestão+).
-/// [formQuestionRepository] enables ocorrências via answers no dia do cuidador.
+/// [formQuestionRepository] enables ocorrências via answers no dia operacional
+/// (cuidador e, via "Registrar", gestão/admin).
 /// [appBarActions] lets the shell inject extra app-bar actions when needed
 /// (perfil/usuários live in Menu).
 class PresenceHomeBody extends StatelessWidget {
@@ -44,6 +45,7 @@ class PresenceHomeBody extends StatelessWidget {
         profile: profile,
         childRepository: childRepository,
         presenceRepository: presenceRepository,
+        formQuestionRepository: formQuestionRepository,
         userRepository: userRepository,
         appBarLeadingActions: appBarActions,
       );

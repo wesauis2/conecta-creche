@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import '../forms/form_question_repository.dart';
 import '../presence/child.dart';
 import '../presence/child_repository.dart';
 import '../presence/parecer.dart';
@@ -11,6 +12,7 @@ import '../users/user_profile.dart';
 import '../users/user_repository.dart';
 import 'children_screen.dart';
 import 'parecer_form_screen.dart';
+import 'presence_day_screen.dart';
 
 enum _GestaoView { semana, mes }
 
@@ -56,15 +58,16 @@ class _DayStats {
 /// "Visão da gestão" / "Calendário da gestão" and
 /// `.scratch/registro-presenca/prototypes/gestao-agregado.html`.
 ///
-/// Deliberately self-contained (does not import [PresenceDayScreen]) so this
-/// ticket doesn't need to touch that file while it's evolving in parallel
-/// for the cuidador flows.
+/// "Registrar" opens [PresenceDayScreen] for the selected day so gestão/
+/// admin can operate chegada, ocorrências e saída like cuidador (Cuidador+),
+/// without replacing this aggregate home.
 class PresenceGestaoScreen extends StatefulWidget {
   PresenceGestaoScreen({
     super.key,
     required this.profile,
     required this.childRepository,
     required this.presenceRepository,
+    this.formQuestionRepository,
     this.userRepository,
     this.appBarLeadingActions = const [],
     DateTime? initialDate,
@@ -73,10 +76,13 @@ class PresenceGestaoScreen extends StatefulWidget {
   final UserProfile profile;
   final ChildRepository childRepository;
   final PresenceRepository presenceRepository;
+
+  /// Enables ocorrências/saída com formulário when opening the day screen.
+  final FormQuestionRepository? formQuestionRepository;
   final UserRepository? userRepository;
 
-  /// Extra actions rendered before "Crianças" (e.g. shortcuts to the user's
-  /// profile) when this screen owns the app's only app bar.
+  /// Extra actions rendered before "Registrar"/"Crianças" (e.g. shortcuts to
+  /// the user's profile) when this screen owns the app's only app bar.
   final List<Widget> appBarLeadingActions;
 
   /// Overridable for tests; defaults to "now" in São Paulo civil time.
@@ -258,6 +264,21 @@ class _PresenceGestaoScreenState extends State<PresenceGestaoScreen> {
     );
   }
 
+  void _openDayOperation() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => PresenceDayScreen(
+          profile: widget.profile,
+          childRepository: widget.childRepository,
+          presenceRepository: widget.presenceRepository,
+          formQuestionRepository: widget.formQuestionRepository,
+          userRepository: widget.userRepository,
+          dayKey: _selectedDayKey,
+        ),
+      ),
+    );
+  }
+
   Future<bool> _confirm({
     required String title,
     required String body,
@@ -376,6 +397,11 @@ class _PresenceGestaoScreenState extends State<PresenceGestaoScreen> {
         title: const Text('Presença'),
         actions: [
           ...widget.appBarLeadingActions,
+          TextButton(
+            key: const ValueKey('gestao-registrar'),
+            onPressed: _openDayOperation,
+            child: const Text('Registrar'),
+          ),
           if (widget.profile.role.canInactivateChild)
             IconButton(
               onPressed: _openChildren,
