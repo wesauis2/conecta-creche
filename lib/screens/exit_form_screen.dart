@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../forms/form_answer_editor.dart';
 import '../forms/form_media_answer.dart';
+import '../forms/form_media_preview.dart';
 import '../forms/form_question.dart';
 import '../forms/form_question_repository.dart';
 import '../presence/presence_answer.dart';
@@ -379,6 +380,7 @@ class _ExitFormScreenState extends State<ExitFormScreen> {
   Widget _buildRequiredQuestion(FormQuestion question) {
     final existing = _existingFor(question.id);
     if (existing != null) {
+      final media = FormMediaAnswer.tryParse(existing.value);
       return Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: Column(
@@ -386,12 +388,15 @@ class _ExitFormScreenState extends State<ExitFormScreen> {
           children: [
             Text(question.prompt),
             const SizedBox(height: 4),
-            Text(
-              '${_formatExisting(existing)} · Já registrado',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-            ),
+            if (media != null)
+              FormMediaPreview(media: media)
+            else
+              Text(
+                '${_formatExisting(existing)} · Já registrado',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+              ),
           ],
         ),
       );
@@ -441,6 +446,7 @@ class _ExitFormScreenState extends State<ExitFormScreen> {
   Widget _buildOptionalQuestion(FormQuestion question) {
     final existing = _existingFor(question.id);
     if (existing != null) {
+      final media = FormMediaAnswer.tryParse(existing.value);
       return Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: Column(
@@ -448,12 +454,15 @@ class _ExitFormScreenState extends State<ExitFormScreen> {
           children: [
             Text('${question.prompt} (opcional)'),
             const SizedBox(height: 4),
-            Text(
-              '${_formatExisting(existing)} · Já registrado',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-            ),
+            if (media != null)
+              FormMediaPreview(media: media)
+            else
+              Text(
+                '${_formatExisting(existing)} · Já registrado',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+              ),
           ],
         ),
       );

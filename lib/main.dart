@@ -8,6 +8,9 @@ import 'fcm/fcm_sender.dart';
 import 'fcm/fcm_token_repository.dart';
 import 'fcm/notification_dispatch_service.dart';
 import 'firebase/firebase_bootstrap.dart';
+import 'forms/form_media_field.dart';
+import 'forms/form_media_gallery_picker.dart';
+import 'forms/form_media_recovery.dart';
 import 'forms/form_question_repository.dart';
 import 'levels/level_repository.dart';
 import 'mural/mural_reads_repository.dart';
@@ -36,6 +39,9 @@ Future<void> main() async {
       return;
     case FirebaseBootstrapState.initialized:
       FcmMessagingService.bindBackgroundHandler();
+      formMediaBytesPickerOverride = createGalleryMediaPicker();
+      // Android pode matar a Activity no Photo Picker; recupera o arquivo.
+      await FormMediaRecovery.recoverOnStartup();
 
       final authService = GoogleAuthService();
       final userRepository = UserRepository();

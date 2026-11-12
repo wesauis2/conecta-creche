@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../forms/form_media_answer.dart';
+import '../forms/form_media_preview.dart';
 import '../presence/child.dart';
 import '../presence/child_repository.dart';
 import '../presence/presence_answer.dart';
@@ -218,14 +220,31 @@ class _IncidentesScreenState extends State<IncidentesScreen> {
           answer.displayValue,
         ].where((s) => s.isNotEmpty).join(' · ');
 
+        final media = FormMediaAnswer.tryParse(answer.value);
         return ListTile(
           key: ValueKey('incident-${answer.id}'),
-          leading: const Icon(Icons.warning_amber_outlined),
+          leading: media != null && media.mime.startsWith('image/')
+              ? SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: FormMediaPreview(
+                    media: media,
+                    maxHeight: 48,
+                    showLabel: false,
+                  ),
+                )
+              : const Icon(Icons.warning_amber_outlined),
           title: Text(_childName(incident.childId)),
           subtitle: Text(
             '${answer.questionSnapshot.prompt}\n$subtitle',
           ),
           isThreeLine: true,
+          onTap: media != null && media.mime.startsWith('image/')
+              ? () => showFormMediaFullscreen(context, media)
+              : null,
+          trailing: media != null && media.mime.startsWith('image/')
+              ? const Icon(Icons.zoom_in)
+              : null,
         );
       },
     );

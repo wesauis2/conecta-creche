@@ -18,7 +18,7 @@ void main() {
     formMediaBytesPickerOverride = null;
   });
 
-  testWidgets('mostra copy Spark/Storage e grava valor estruturado',
+  testWidgets('anexa imagem sem copy explicativa e grava valor estruturado',
       (tester) async {
     FormMediaAnswer? current;
 
@@ -43,11 +43,12 @@ void main() {
       ),
     );
 
-    expect(find.textContaining('plano free/Spark'), findsOneWidget);
-    expect(find.textContaining('Cloud Storage'), findsOneWidget);
+    expect(find.textContaining('plano free/Spark'), findsNothing);
+    expect(find.textContaining('Cloud Storage'), findsNothing);
+    expect(find.text('Anexar imagem'), findsOneWidget);
 
     await tester.tap(find.text('Anexar imagem'));
-    await tester.pumpAndSettle();
+    await tester.pump();
 
     expect(current, isNotNull);
     expect(current!.mime, 'image/jpeg');
@@ -85,10 +86,10 @@ void main() {
       ),
     );
 
-    expect(find.textContaining('Áudio/vídeo longos'), findsOneWidget);
+    expect(find.textContaining('Áudio/vídeo longos'), findsNothing);
 
     await tester.tap(find.text('Anexar áudio'));
-    await tester.pumpAndSettle();
+    await tester.pump();
 
     expect(current, isNull);
     expect(find.textContaining('acima do teto'), findsOneWidget);

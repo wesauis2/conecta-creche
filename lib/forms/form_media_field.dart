@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import 'form_media_answer.dart';
+import 'form_media_preview.dart';
+import 'form_media_recovery.dart';
 import 'form_question.dart';
 
 /// Fonte injetável de bytes brutos (galeria/arquivo). Testes e o app podem
@@ -53,13 +55,26 @@ class _FormMediaFieldState extends State<FormMediaField> {
   FormMediaBytesPicker? get _effectivePicker =>
       widget.picker ?? formMediaBytesPickerOverride;
 
+  @override
+  void initState() {
+    super.initState();
+    // Após o Android matar a Activity no seletor: aplica o pick recuperado.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || widget.value != null || !widget.enabled) {
+        return;
+      }
+      if (!FormMediaRecovery.hasPending) {
+        return;
+      }
+      _attach();
+    });
+  }
+
   Future<void> _attach() async {
     final picker = _effectivePicker;
     if (picker == null) {
       setState(() {
-        _error =
-            'Seletor de mídia não configurado neste ambiente. '
-            'O anexo precisa caber em ~${(kFormMediaMaxBytes / 1024).round()} KiB.';
+        _error = 'Não foi possível abrir a galeria neste ambiente.';
       });
       return;
     }
@@ -113,30 +128,10 @@ class _FormMediaFieldState extends State<FormMediaField> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          kFormMediaSparkNotice,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        if (widget.kind == FormQuestionKind.audio ||
-            widget.kind == FormQuestionKind.video) ...[
-          const SizedBox(height: 6),
-          Text(
-            kFormMediaAvDiscourageNotice,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-        const SizedBox(height: 12),
         if (value != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Text(
-              value.displayLabel,
-              style: theme.textTheme.bodyMedium,
-            ),
+            child: FormMediaPreview(media: value),
           ),
         Wrap(
           spacing: 8,
@@ -150,7 +145,11 @@ class _FormMediaFieldState extends State<FormMediaField> {
                       height: 16,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.attach_file),
+                  : Icon(
+                      widget.kind == FormQuestionKind.image
+                          ? Icons.photo_library_outlined
+                          : Icons.attach_file,
+                    ),
               label: Text(attachLabel),
             ),
             if (value != null)

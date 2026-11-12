@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../auth/google_auth_service.dart';
 import '../classes/class_repository.dart';
+import '../forms/form_media_recovery.dart';
 import '../forms/form_question_repository.dart';
 import '../levels/level_repository.dart';
 import '../mural/mural_reads_repository.dart';
@@ -214,10 +215,52 @@ class HomeShell extends StatelessWidget {
       );
     }
 
-    return RoleShellView(
-      tabs: tabs,
-      initialIndex: defaultShellTabIndex(profile.role),
-      buildBody: _buildModule,
+    return _MediaRecoveryHint(
+      child: RoleShellView(
+        tabs: tabs,
+        initialIndex: defaultShellTabIndex(profile.role),
+        buildBody: _buildModule,
+      ),
     );
   }
+}
+
+/// Mostra SnackBar se o Android matou a Activity no Photo Picker e a imagem
+/// foi recuperada via [FormMediaRecovery].
+class _MediaRecoveryHint extends StatefulWidget {
+  const _MediaRecoveryHint({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_MediaRecoveryHint> createState() => _MediaRecoveryHintState();
+}
+
+class _MediaRecoveryHintState extends State<_MediaRecoveryHint> {
+  @override
+  void initState() {
+    super.initState();
+    FormMediaRecovery.hint.addListener(_onHint);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _onHint());
+  }
+
+  @override
+  void dispose() {
+    FormMediaRecovery.hint.removeListener(_onHint);
+    super.dispose();
+  }
+
+  void _onHint() {
+    final message = FormMediaRecovery.hint.value;
+    if (message == null || !mounted) {
+      return;
+    }
+    FormMediaRecovery.acknowledgeHint();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), duration: const Duration(seconds: 5)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
