@@ -1,6 +1,8 @@
+import 'package:conecta_creche/forms/form_question.dart';
 import 'package:conecta_creche/forms/form_question_repository.dart';
 import 'package:conecta_creche/presence/child_repository.dart';
 import 'package:conecta_creche/presence/parecer.dart';
+import 'package:conecta_creche/presence/presence_answer.dart';
 import 'package:conecta_creche/presence/presence_clock.dart';
 import 'package:conecta_creche/presence/presence_repository.dart';
 import 'package:conecta_creche/screens/presence_gestao_screen.dart';
@@ -387,6 +389,54 @@ void main() {
   });
 
   group('row opens stay timeline', () {
+    testWidgets('lista mostra warning no registro com incidente', (tester) async {
+      final sofiaId =
+          await childRepository.createChild(name: 'Sofia', createdBy: 'u1');
+      final pedroId =
+          await childRepository.createChild(name: 'Pedro', createdBy: 'u1');
+      final sofiaRecord = await presenceRepository.registerArrival(
+        childId: sofiaId,
+        dayKey: _selectedDayKey,
+        arrivedAt: DateTime.utc(2026, 9, 1, 12),
+        createdBy: 'u1',
+      );
+      final pedroRecord = await presenceRepository.registerArrival(
+        childId: pedroId,
+        dayKey: _selectedDayKey,
+        arrivedAt: DateTime.utc(2026, 9, 1, 13),
+        createdBy: 'u1',
+      );
+      await presenceRepository.registerAnswer(
+        recordId: sofiaRecord,
+        question: FormQuestion(
+          id: 'q-inc',
+          prompt: 'Temperatura elevada?',
+          kind: FormQuestionKind.choice,
+          options: const [
+            FormQuestionOption(id: 'sim', label: 'Sim'),
+            FormQuestionOption(id: 'nao', label: 'Não'),
+          ],
+          flags: const FormQuestionFlags(duranteDia: true, incident: true),
+          sortIndex: 0,
+          active: true,
+        ),
+        value: 'sim',
+        recordedPhase: RecordedPhase.duranteDia,
+        createdBy: 'u1',
+      );
+
+      await pumpScreen(tester);
+
+      expect(
+        find.byKey(ValueKey('gestao-row-incident-$sofiaRecord')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(ValueKey('gestao-row-incident-$pedroRecord')),
+        findsNothing,
+      );
+    });
+
     testWidgets('tap present child opens stay with exit action', (tester) async {
       final sofiaId =
           await childRepository.createChild(name: 'Sofia', createdBy: 'u1');

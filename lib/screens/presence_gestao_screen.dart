@@ -4,6 +4,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../forms/form_question_repository.dart';
 import '../presence/child.dart';
 import '../presence/child_repository.dart';
+import '../presence/presence_answer.dart';
 import '../presence/presence_clock.dart';
 import '../presence/presence_record.dart';
 import '../presence/presence_repository.dart';
@@ -481,96 +482,128 @@ class _PresenceGestaoScreenState extends State<PresenceGestaoScreen> {
   }
 
   Widget _buildDayDetail() {
-    return StreamBuilder<List<PresenceRecord>>(
-      stream: widget.presenceRepository.watchByDayKey(dayKey: _selectedDayKey),
-      builder: (context, recordsSnapshot) {
-        if (recordsSnapshot.hasError) {
-          return _errorMessage('Não foi possível carregar os registros do dia.');
+    // Crianças por fora: o FutureBuilder de incidentes remonta com o dia e
+    // não pode cancelar/resubscrever o stream de nomes (ficava "removida").
+    return StreamBuilder<List<Child>>(
+      stream: _childrenStream,
+      builder: (context, childrenSnapshot) {
+        if (childrenSnapshot.hasError) {
+          return _errorMessage('Não foi possível carregar as crianças.');
         }
-        if (!recordsSnapshot.hasData) {
+        if (!childrenSnapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
-        final records = recordsSnapshot.data!;
-        final openCount = records.where((r) => r.isOpen).length;
+        final childrenById = {
+          for (final child in childrenSnapshot.data!) child.id: child,
+        };
 
-        return StreamBuilder<List<Child>>(
-          stream: _childrenStream,
-          builder: (context, childrenSnapshot) {
-            final childrenById = {
-              for (final child in childrenSnapshot.data ?? const <Child>[])
-                child.id: child,
-            };
+        return StreamBuilder<List<PresenceRecord>>(
+          stream:
+              widget.presenceRepository.watchByDayKey(dayKey: _selectedDayKey),
+          builder: (context, recordsSnapshot) {
+            if (recordsSnapshot.hasError) {
+              return _errorMessage(
+                'Não foi possível carregar os registros do dia.',
+              );
+            }
+            if (!recordsSnapshot.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final records = recordsSnapshot.data!;
+            final openCount = records.where((r) => r.isOpen).length;
             final filtered = records.where(_matchesFilter).toList()
               ..sort((a, b) => a.arrivedAt.compareTo(b.arrivedAt));
 
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (openCount > 0)
-                  Container(
-                    margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.errorContainer,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      'Atenção: $openCount registro'
-                      '${openCount == 1 ? '' : 's'} aberto'
-                      '${openCount == 1 ? '' : 's'} neste dia.',
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onErrorContainer,
-                        fontWeight: FontWeight.w600,
+            return FutureBuilder<List<PresenceIncident>>(
+              key: ValueKey(
+                'gestao-incidents-$_selectedDayKey-${records.length}-'
+                '${records.map((r) => r.id).join(',')}',
+              ),
+              future: widget.presenceRepository.listIncidents(
+                dayKey: _selectedDayKey,
+              ),
+              builder: (context, incidentsSnapshot) {
+                final incidentRecordIds = {
+                  for (final incident in incidentsSnapshot.data ?? const [])
+                    incident.recordId,
+                };
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (openCount > 0)
+                      Container(
+                        margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.errorContainer,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          'Atenção: $openCount registro'
+                          '${openCount == 1 ? '' : 's'} aberto'
+                          '${openCount == 1 ? '' : 's'} neste dia.',
+                          style: TextStyle(
+                            color:
+                                Theme.of(context).colorScheme.onErrorContainer,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+                      child: Wrap(
+                        spacing: 8,
+                        children: _GestaoFilter.values.map((filter) {
+                          return FilterChip(
+                            label: Text(_filterLabel(filter)),
+                            selected: _filters.contains(filter),
+                            onSelected: (selected) {
+                              setState(() {
+                                if (selected) {
+                                  _filters.add(filter);
+                                } else {
+                                  _filters.remove(filter);
+                                }
+                              });
+                            },
+                          );
+                        }).toList(),
                       ),
                     ),
-                  ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-                  child: Wrap(
-                    spacing: 8,
-                    children: _GestaoFilter.values.map((filter) {
-                      return FilterChip(
-                        label: Text(_filterLabel(filter)),
-                        selected: _filters.contains(filter),
-                        onSelected: (selected) {
-                          setState(() {
-                            if (selected) {
-                              _filters.add(filter);
-                            } else {
-                              _filters.remove(filter);
-                            }
-                          });
-                        },
-                      );
-                    }).toList(),
-                  ),
-                ),
-                Expanded(
-                  child: records.isEmpty
-                      ? const Center(child: Text('Sem registros neste dia.'))
-                      : filtered.isEmpty
-                          ? Center(
-                              child: Text(_filteredEmptyMessage()),
-                            )
-                          : ListView.separated(
-                              padding: const EdgeInsets.fromLTRB(12, 4, 12, 88),
-                              itemCount: filtered.length,
-                              separatorBuilder: (_, _) =>
-                                  const SizedBox(height: 8),
-                              itemBuilder: (context, index) {
-                                final record = filtered[index];
-                                final child = childrenById[record.childId];
-                                return _GestaoRowTile(
-                                  childName:
-                                      child?.name ?? '(criança removida)',
-                                  record: record,
-                                  onTap: () => _onRowTap(child, record),
-                                );
-                              },
-                            ),
-                ),
-              ],
+                    Expanded(
+                      child: records.isEmpty
+                          ? const Center(child: Text('Sem registros neste dia.'))
+                          : filtered.isEmpty
+                              ? Center(
+                                  child: Text(_filteredEmptyMessage()),
+                                )
+                              : ListView.separated(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(12, 4, 12, 88),
+                                  itemCount: filtered.length,
+                                  separatorBuilder: (_, _) =>
+                                      const SizedBox(height: 8),
+                                  itemBuilder: (context, index) {
+                                    final record = filtered[index];
+                                    final child = childrenById[record.childId];
+                                    return _GestaoRowTile(
+                                      childName: child?.name ??
+                                          '(criança removida)',
+                                      record: record,
+                                      hasIncident: incidentRecordIds
+                                          .contains(record.id),
+                                      onTap: () => _onRowTap(child, record),
+                                    );
+                                  },
+                                ),
+                    ),
+                  ],
+                );
+              },
             );
           },
         );
@@ -680,15 +713,18 @@ class _GestaoRowTile extends StatelessWidget {
   const _GestaoRowTile({
     required this.childName,
     required this.record,
+    required this.hasIncident,
     required this.onTap,
   });
 
   final String childName;
   final PresenceRecord record;
+  final bool hasIncident;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final arrived = PtBrDateTime.time(
       PresenceClock.asSaoPaulo(record.arrivedAt),
     );
@@ -698,21 +734,29 @@ class _GestaoRowTile extends StatelessWidget {
             'chegou $arrived';
 
     return Material(
-      color: Theme.of(context).colorScheme.surface,
+      color: scheme.surface,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: Container(
+          key: ValueKey('gestao-row-${record.id}'),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
           decoration: BoxDecoration(
-            border: Border.all(
-              color: Theme.of(context).colorScheme.outlineVariant,
-            ),
+            border: Border.all(color: scheme.outlineVariant),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
             children: [
+              if (hasIncident) ...[
+                Icon(
+                  Icons.warning_amber_outlined,
+                  key: ValueKey('gestao-row-incident-${record.id}'),
+                  color: scheme.error,
+                  size: 22,
+                ),
+                const SizedBox(width: 8),
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -728,7 +772,7 @@ class _GestaoRowTile extends StatelessWidget {
               ),
               Icon(
                 Icons.chevron_right,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                color: scheme.onSurfaceVariant,
               ),
             ],
           ),

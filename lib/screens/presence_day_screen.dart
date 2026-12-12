@@ -5,6 +5,7 @@ import '../forms/form_question_repository.dart';
 import '../presence/child.dart';
 import '../presence/child_repository.dart';
 import '../presence/parecer.dart';
+import '../presence/presence_answer.dart';
 import '../presence/presence_clock.dart';
 import '../presence/presence_open_guard.dart';
 import '../presence/presence_record.dart';
@@ -655,6 +656,7 @@ class _PresenceDayScreenState extends State<PresenceDayScreen> {
                   return const Center(child: CircularProgressIndicator());
                 }
 
+                final children = childrenSnapshot.data!;
                 return StreamBuilder<List<PresenceRecord>>(
                   stream: _recordsStream,
                   builder: (context, recordsSnapshot) {
@@ -668,10 +670,8 @@ class _PresenceDayScreenState extends State<PresenceDayScreen> {
                       return const Center(child: CircularProgressIndicator());
                     }
 
-                    final rows = _buildRows(
-                      childrenSnapshot.data!,
-                      recordsSnapshot.data!,
-                    );
+                    final records = recordsSnapshot.data!;
+                    final rows = _buildRows(children, records);
                     if (rows.isEmpty) {
                       return Center(
                         child: Padding(
@@ -684,26 +684,50 @@ class _PresenceDayScreenState extends State<PresenceDayScreen> {
                       );
                     }
 
-                    return ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
-                      itemCount: rows.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 8),
-                      itemBuilder: (context, index) {
-                        final row = rows[index];
-                        final activeRecord = row.activeRecord;
-                        final canAdmin = widget.profile.role.canAdminPresence &&
-                            activeRecord != null;
-                        return _PresenceRowTile(
-                          row: row,
-                          onTap: () => _onRowTap(row),
-                          onAdminEdit: canAdmin
-                              ? () =>
-                                  _adminEditTimestamps(row.child, activeRecord)
-                              : null,
-                          onAdminDelete: canAdmin
-                              ? () =>
-                                  _adminDeleteRecord(row.child, activeRecord)
-                              : null,
+                    return FutureBuilder<List<PresenceIncident>>(
+                      key: ValueKey(
+                        'day-incidents-${widget.dayKey}-${records.length}-'
+                        '${records.map((r) => r.id).join(',')}',
+                      ),
+                      future: widget.presenceRepository.listIncidents(
+                        dayKey: widget.dayKey,
+                      ),
+                      builder: (context, incidentsSnapshot) {
+                        final incidentRecordIds = {
+                          for (final incident
+                              in incidentsSnapshot.data ?? const [])
+                            incident.recordId,
+                        };
+                        return ListView.separated(
+                          padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+                          itemCount: rows.length,
+                          separatorBuilder: (_, _) => const SizedBox(height: 8),
+                          itemBuilder: (context, index) {
+                            final row = rows[index];
+                            final activeRecord = row.activeRecord;
+                            final canAdmin =
+                                widget.profile.role.canAdminPresence &&
+                                    activeRecord != null;
+                            final hasIncident = activeRecord != null &&
+                                incidentRecordIds.contains(activeRecord.id);
+                            return _PresenceRowTile(
+                              row: row,
+                              hasIncident: hasIncident,
+                              onTap: () => _onRowTap(row),
+                              onAdminEdit: canAdmin
+                                  ? () => _adminEditTimestamps(
+                                        row.child,
+                                        activeRecord,
+                                      )
+                                  : null,
+                              onAdminDelete: canAdmin
+                                  ? () => _adminDeleteRecord(
+                                        row.child,
+                                        activeRecord,
+                                      )
+                                  : null,
+                            );
+                          },
                         );
                       },
                     );
@@ -748,12 +772,14 @@ class _PresenceDayScreenState extends State<PresenceDayScreen> {
 class _PresenceRowTile extends StatelessWidget {
   const _PresenceRowTile({
     required this.row,
+    required this.hasIncident,
     required this.onTap,
     this.onAdminEdit,
     this.onAdminDelete,
   });
 
   final _PresenceRow row;
+  final bool hasIncident;
   final VoidCallback onTap;
 
   /// Non-null only for `canAdminPresence` roles with a record to act on.
@@ -762,6 +788,7 @@ class _PresenceRowTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final open = row.open;
     final lastClosed = row.lastClosed;
     final meta = open != null
@@ -776,7 +803,7 @@ class _PresenceRowTile extends StatelessWidget {
     };
 
     return Material(
-      color: Theme.of(context).colorScheme.surface,
+      color: scheme.surface,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -784,13 +811,22 @@ class _PresenceRowTile extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
           decoration: BoxDecoration(
-            border: Border.all(
-              color: Theme.of(context).colorScheme.outlineVariant,
-            ),
+            border: Border.all(color: scheme.outlineVariant),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
             children: [
+              if (hasIncident) ...[
+                Icon(
+                  Icons.warning_amber_outlined,
+                  key: ValueKey(
+                    'presence-row-incident-${row.activeRecord?.id ?? row.child.id}',
+                  ),
+                  color: scheme.error,
+                  size: 22,
+                ),
+                const SizedBox(width: 8),
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -807,7 +843,7 @@ class _PresenceRowTile extends StatelessWidget {
               Text(
                 hint,
                 style: TextStyle(
-                  color: Theme.of(context).colorScheme.primary,
+                  color: scheme.primary,
                   fontWeight: FontWeight.w600,
                 ),
               ),
