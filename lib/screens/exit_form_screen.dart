@@ -407,13 +407,20 @@ class _ExitFormScreenState extends State<ExitFormScreen> {
         selectedOptionId: _draftOptionId(question),
         textController: _controllerFor(question.id),
         mediaValue: FormMediaAnswer.tryParse(_drafts[question.id]),
+        allowClear: false,
         onChoice: (optionId) {
+          if (optionId == null) {
+            return;
+          }
           setState(() {
             _drafts[question.id] = optionId;
             _explicitGestures.add(question.id);
           });
         },
         onChoiceOther: (optionId, otherText) {
+          if (optionId == null) {
+            return;
+          }
           setState(() {
             _drafts[question.id] = <String, dynamic>{
               'optionId': optionId,
@@ -484,28 +491,43 @@ class _ExitFormScreenState extends State<ExitFormScreen> {
       editor: FormAnswerEditor(
         question: question,
         showPrompt: false,
+        allowClear: true,
         selectedOptionId: _draftOptionId(question),
         textController: _controllerFor(question.id),
         mediaValue: FormMediaAnswer.tryParse(_drafts[question.id]),
         onChoice: (optionId) {
           setState(() {
-            _drafts[question.id] = optionId;
-            _explicitGestures.add(question.id);
+            if (optionId == null) {
+              _drafts.remove(question.id);
+              _explicitGestures.remove(question.id);
+            } else {
+              _drafts[question.id] = optionId;
+              _explicitGestures.add(question.id);
+            }
           });
         },
         onChoiceOther: (optionId, otherText) {
           setState(() {
-            _drafts[question.id] = <String, dynamic>{
-              'optionId': optionId,
-              if (otherText.trim().isNotEmpty) 'otherText': otherText.trim(),
-            };
-            _explicitGestures.add(question.id);
+            if (optionId == null) {
+              _drafts.remove(question.id);
+              _explicitGestures.remove(question.id);
+            } else {
+              _drafts[question.id] = <String, dynamic>{
+                'optionId': optionId,
+                if (otherText.trim().isNotEmpty) 'otherText': otherText.trim(),
+              };
+              _explicitGestures.add(question.id);
+            }
           });
         },
         onText: (text) {
           setState(() {
             _drafts[question.id] = text;
-            _explicitGestures.add(question.id);
+            if (text.trim().isEmpty) {
+              _explicitGestures.remove(question.id);
+            } else {
+              _explicitGestures.add(question.id);
+            }
           });
         },
         onMedia: (media) {

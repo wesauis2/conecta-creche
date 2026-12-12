@@ -200,4 +200,85 @@ void main() {
     expect(answers.single.recordedPhase, RecordedPhase.saida);
     expect(answers.single.value, 'nao');
   });
+
+  testWidgets('exit optional choice can be deselected and is not saved',
+      (tester) async {
+    final recordId = await presenceRepository.registerArrival(
+      childId: 'child-1',
+      dayKey: _dayKey,
+      arrivedAt: DateTime.utc(2026, 8, 30, 12),
+      createdBy: 'u1',
+    );
+    await formQuestionRepository.createQuestion(
+      prompt: 'Humor na saída?',
+      kind: FormQuestionKind.choice,
+      options: const [
+        FormQuestionOption(id: 'bem', label: 'Bem'),
+        FormQuestionOption(id: 'mal', label: 'Mal'),
+      ],
+      defaultOptionId: 'bem',
+      flags: const FormQuestionFlags(saida: true),
+      createdBy: 'u1',
+    );
+    await formQuestionRepository.createQuestion(
+      prompt: 'Brinquedo?',
+      kind: FormQuestionKind.choice,
+      options: const [
+        FormQuestionOption(id: 'sim', label: 'Sim'),
+        FormQuestionOption(id: 'nao', label: 'Não'),
+      ],
+      flags: const FormQuestionFlags(saida: true, optional: true),
+      createdBy: 'u1',
+    );
+
+    await tester.pumpWidget(
+      _wrap(
+        ExitFormScreen(
+          profile: _profile(),
+          recordId: recordId,
+          childName: 'Sofia',
+          formQuestionRepository: formQuestionRepository,
+          presenceRepository: presenceRepository,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Brinquedo?'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Sim'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Sim'))
+          .selected,
+      isTrue,
+    );
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Sim'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Sim'))
+          .selected,
+      isFalse,
+    );
+
+    // Required stays selected when tapped again.
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Bem'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Bem'))
+          .selected,
+      isTrue,
+    );
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Confirmar saída'));
+    await tester.pumpAndSettle();
+
+    final answers = await presenceRepository.listAnswers(recordId: recordId);
+    expect(answers, hasLength(1));
+    expect(answers.single.value, 'bem');
+  });
 }

@@ -201,4 +201,63 @@ void main() {
       expect(chip.selected, isFalse);
     }
   });
+
+  testWidgets('occurrence can deselect optional choice before saving',
+      (tester) async {
+    final childId =
+        await childRepository.createChild(name: 'Ana', createdBy: 'u1');
+    final recordId = await presenceRepository.registerArrival(
+      childId: childId,
+      dayKey: _dayKey,
+      arrivedAt: DateTime.utc(2026, 8, 30, 12),
+      createdBy: 'u1',
+    );
+    await formQuestionRepository.createQuestion(
+      prompt: 'Comeu?',
+      kind: FormQuestionKind.choice,
+      options: const [
+        FormQuestionOption(id: 'sim', label: 'Sim'),
+        FormQuestionOption(id: 'nao', label: 'Não'),
+      ],
+      flags: const FormQuestionFlags(duranteDia: true),
+      createdBy: 'u1',
+    );
+
+    await tester.pumpWidget(
+      _wrap(
+        OccurrenceFormScreen(
+          profile: _profile(),
+          recordId: recordId,
+          childName: 'Ana',
+          formQuestionRepository: formQuestionRepository,
+          presenceRepository: presenceRepository,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Sim'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Registrar'),
+      ).onPressed,
+      isNotNull,
+    );
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Sim'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Sim'))
+          .selected,
+      isFalse,
+    );
+    expect(
+      tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Registrar'),
+      ).onPressed,
+      isNull,
+    );
+  });
 }

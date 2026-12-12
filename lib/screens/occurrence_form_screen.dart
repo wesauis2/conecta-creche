@@ -170,24 +170,34 @@ class _OccurrenceFormScreenState extends State<OccurrenceFormScreen> {
     }
   }
 
-  void _onChoice(FormQuestion question, String optionId) {
+  void _onChoice(FormQuestion question, String? optionId) {
     setState(() {
-      _drafts[question.id] = optionId;
-      _explicitGestures.add(question.id);
+      if (optionId == null) {
+        _drafts.remove(question.id);
+        _explicitGestures.remove(question.id);
+      } else {
+        _drafts[question.id] = optionId;
+        _explicitGestures.add(question.id);
+      }
     });
   }
 
   void _onChoiceOther(
     FormQuestion question,
-    String optionId,
+    String? optionId,
     String otherText,
   ) {
     setState(() {
-      _drafts[question.id] = <String, dynamic>{
-        'optionId': optionId,
-        if (otherText.trim().isNotEmpty) 'otherText': otherText.trim(),
-      };
-      _explicitGestures.add(question.id);
+      if (optionId == null) {
+        _drafts.remove(question.id);
+        _explicitGestures.remove(question.id);
+      } else {
+        _drafts[question.id] = <String, dynamic>{
+          'optionId': optionId,
+          if (otherText.trim().isNotEmpty) 'otherText': otherText.trim(),
+        };
+        _explicitGestures.add(question.id);
+      }
     });
   }
 
@@ -214,6 +224,8 @@ class _OccurrenceFormScreenState extends State<OccurrenceFormScreen> {
     return FormAnswerEditor(
       question: question,
       showPrompt: showPrompt,
+      // Ocorrência: tudo pode ficar sem resposta; chip selecionado dá para limpar.
+      allowClear: true,
       selectedOptionId: _draftOptionId(question),
       textController: _controllerFor(question.id),
       mediaValue: FormMediaAnswer.tryParse(_drafts[question.id]),

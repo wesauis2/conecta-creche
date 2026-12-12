@@ -27,6 +27,9 @@ String? initialSelectedOptionId(
 ///
 /// Layout is prompt then fields: no card. Unselected choice chips use an
 /// outlined primary look; selected keep the filled ChoiceChip style.
+///
+/// Com [canClear], tocar de novo no chip selecionado limpa a resposta
+/// (perguntas opcionais / ocorrência).
 class FormAnswerEditor extends StatelessWidget {
   const FormAnswerEditor({
     super.key,
@@ -40,14 +43,17 @@ class FormAnswerEditor extends StatelessWidget {
     this.selectedOptionId,
     this.labelSuffix = '',
     this.showPrompt = true,
+    this.allowClear,
   });
 
   final FormQuestion question;
   final String? selectedOptionId;
   final TextEditingController textController;
   final FormMediaAnswer? mediaValue;
-  final void Function(String optionId) onChoice;
-  final void Function(String optionId, String otherText) onChoiceOther;
+
+  /// `null` limpa a seleção (só quando [canClear] é true).
+  final void Function(String? optionId) onChoice;
+  final void Function(String? optionId, String otherText) onChoiceOther;
   final ValueChanged<String> onText;
   final ValueChanged<FormMediaAnswer?> onMedia;
   final String labelSuffix;
@@ -55,6 +61,12 @@ class FormAnswerEditor extends StatelessWidget {
   /// When false, only the answer controls are built (prompt rendered outside,
   /// e.g. on a collapsed optional header).
   final bool showPrompt;
+
+  /// Override: `null` usa [FormQuestionFlags.optional].
+  final bool? allowClear;
+
+  /// Permite desmarcar o chip selecionado (opcional / ocorrência).
+  bool get canClear => allowClear ?? question.flags.optional;
 
   @override
   Widget build(BuildContext context) {
@@ -79,6 +91,7 @@ class FormAnswerEditor extends StatelessWidget {
                   children: question.options.map((option) {
                     final selected = selectedOptionId == option.id;
                     return ChoiceChip(
+                      key: ValueKey('choice-${question.id}-${option.id}'),
                       label: Text(option.label),
                       selected: selected,
                       showCheckmark: false,
@@ -88,7 +101,18 @@ class FormAnswerEditor extends StatelessWidget {
                         color: selected ? scheme.onPrimary : scheme.primary,
                       ),
                       backgroundColor: Colors.transparent,
-                      onSelected: (_) {
+                      onSelected: (nowSelected) {
+                        if (!nowSelected) {
+                          if (!canClear) {
+                            return;
+                          }
+                          if (question.kind == FormQuestionKind.choiceOther) {
+                            onChoiceOther(null, textController.text);
+                          } else {
+                            onChoice(null);
+                          }
+                          return;
+                        }
                         if (question.kind == FormQuestionKind.choiceOther) {
                           onChoiceOther(option.id, textController.text);
                         } else {
