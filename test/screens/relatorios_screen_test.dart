@@ -125,9 +125,21 @@ void main() {
     await tester.ensureVisible(recordFinder);
     await tester.pumpAndSettle();
     expect(recordFinder, findsOneWidget);
+    expect(find.text('Incidentes'), findsWidgets);
     expect(find.textContaining('Temperatura elevada?'), findsWidgets);
     expect(find.textContaining('Sim'), findsWidgets);
-    // snapshot label, não o option id cru sozinho como valor.
-    expect(find.textContaining('Temperatura elevada?: Sim'), findsOneWidget);
+
+    final verEstadiaDia = find.byKey(ValueKey('relatorio-ver-estadia-2026-11-02'));
+    await tester.ensureVisible(verEstadiaDia);
+    await tester.pumpAndSettle();
+    expect(verEstadiaDia, findsOneWidget);
+
+    await tester.tap(verEstadiaDia);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(ValueKey('stay-view-$sofiaId-2026-11-02')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('incidente'), findsWidgets);
   });
 }

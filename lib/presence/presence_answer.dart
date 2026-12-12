@@ -13,6 +13,11 @@ enum RecordedPhase {
         RecordedPhase.saida => 'saida',
       };
 
+  String get label => switch (this) {
+        RecordedPhase.duranteDia => 'Durante o dia',
+        RecordedPhase.saida => 'Saída',
+      };
+
   static RecordedPhase fromFirestore(String? value) {
     if (value == 'saida') {
       return RecordedPhase.saida;

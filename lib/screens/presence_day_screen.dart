@@ -15,12 +15,13 @@ import 'children_screen.dart';
 import 'exit_form_screen.dart';
 import 'occurrence_form_screen.dart';
 import 'parecer_form_screen.dart';
+import 'presence_stay_view_screen.dart';
 
 enum _PresenceFilter { presentes, sairam, todos }
 
 enum _RowMode { chegada, saida, parecer }
 
-enum _OpenRecordAction { ocorrencia, saida }
+enum _OpenRecordAction { ver, ocorrencia, saida }
 
 enum _AdminAction { editTimestamps, delete }
 
@@ -154,38 +155,61 @@ class _PresenceDayScreenState extends State<PresenceDayScreen> {
   Future<void> _onRowTap(_PresenceRow row) {
     switch (row.mode) {
       case _RowMode.chegada:
+        // Sem registro aberto: ainda dá para ver o dia (ex. saídas anteriores)
+        // ou registrar chegada.
+        if (row.lastClosed != null) {
+          return _chooseClosedOrArrivalAction(row.child, row.lastClosed!);
+        }
         return _confirmArrival(row.child);
       case _RowMode.saida:
         return _chooseOpenRecordAction(row.child, row.open!);
       case _RowMode.parecer:
-        return _confirmEditParecer(row.child, row.lastClosed!);
+        return _chooseClosedRecordAction(row.child, row.lastClosed!);
     }
   }
 
-  /// Open records accept ocorrências anytime and saída to close. Preferência:
-  /// chooser so the short during-day flow is one tap away without removing
-  /// the legacy parecer saída path (compat until task 05).
+  Future<void> _openStayView(Child child, {String? focusRecordId}) {
+    return Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (context) => PresenceStayViewScreen(
+          childId: child.id,
+          childName: child.name,
+          dayKey: widget.dayKey,
+          presenceRepository: widget.presenceRepository,
+          focusRecordId: focusRecordId,
+        ),
+      ),
+    );
+  }
+
+  /// Registro aberto: ver estadia (somente leitura) ou registrar ocorrência/saída.
   Future<void> _chooseOpenRecordAction(Child child, PresenceRecord open) async {
     final canOccurrence = widget.formQuestionRepository != null;
-    if (!canOccurrence) {
-      return _confirmDeparture(child, open);
-    }
 
     final action = await showDialog<_OpenRecordAction>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(child.name),
-        content: const Text('O que deseja registrar?'),
+        content: const Text(
+          'Ver o dia completo (incluindo incidentes) ou registrar algo novo?',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text('Cancelar'),
           ),
           TextButton(
+            key: const ValueKey('presence-action-ver'),
             onPressed: () =>
-                Navigator.of(dialogContext).pop(_OpenRecordAction.ocorrencia),
-            child: const Text('Ocorrência'),
+                Navigator.of(dialogContext).pop(_OpenRecordAction.ver),
+            child: const Text('Ver estadia'),
           ),
+          if (canOccurrence)
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext)
+                  .pop(_OpenRecordAction.ocorrencia),
+              child: const Text('Ocorrência'),
+            ),
           FilledButton(
             onPressed: () =>
                 Navigator.of(dialogContext).pop(_OpenRecordAction.saida),
@@ -198,6 +222,8 @@ class _PresenceDayScreenState extends State<PresenceDayScreen> {
       return;
     }
     switch (action) {
+      case _OpenRecordAction.ver:
+        await _openStayView(child, focusRecordId: open.id);
       case _OpenRecordAction.ocorrencia:
         await Navigator.of(context).push<void>(
           MaterialPageRoute(
@@ -212,6 +238,90 @@ class _PresenceDayScreenState extends State<PresenceDayScreen> {
         );
       case _OpenRecordAction.saida:
         await _confirmDeparture(child, open);
+    }
+  }
+
+  /// Registro fechado (parecer): ver estadia ou editar parecer.
+  Future<void> _chooseClosedRecordAction(
+    Child child,
+    PresenceRecord closed,
+  ) async {
+    final action = await showDialog<_OpenRecordAction>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(child.name),
+        content: const Text('Ver o que foi registrado neste dia ou editar o parecer?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            key: const ValueKey('presence-action-ver'),
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(_OpenRecordAction.ver),
+            child: const Text('Ver estadia'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(_OpenRecordAction.saida),
+            child: const Text('Editar parecer'),
+          ),
+        ],
+      ),
+    );
+    if (action == null || !mounted) {
+      return;
+    }
+    switch (action) {
+      case _OpenRecordAction.ver:
+        await _openStayView(child, focusRecordId: closed.id);
+      case _OpenRecordAction.ocorrencia:
+        break;
+      case _OpenRecordAction.saida:
+        await _confirmEditParecer(child, closed);
+    }
+  }
+
+  /// Sem aberto, mas há saída no dia: ver ou nova chegada.
+  Future<void> _chooseClosedOrArrivalAction(
+    Child child,
+    PresenceRecord lastClosed,
+  ) async {
+    final action = await showDialog<_OpenRecordAction>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(child.name),
+        content: const Text('Ver a estadia já registrada ou registrar nova chegada?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            key: const ValueKey('presence-action-ver'),
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(_OpenRecordAction.ver),
+            child: const Text('Ver estadia'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(_OpenRecordAction.saida),
+            child: const Text('Nova chegada'),
+          ),
+        ],
+      ),
+    );
+    if (action == null || !mounted) {
+      return;
+    }
+    switch (action) {
+      case _OpenRecordAction.ver:
+        await _openStayView(child, focusRecordId: lastClosed.id);
+      case _OpenRecordAction.ocorrencia:
+        break;
+      case _OpenRecordAction.saida:
+        await _confirmArrival(child);
     }
   }
 

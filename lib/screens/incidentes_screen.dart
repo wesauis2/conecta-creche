@@ -7,10 +7,10 @@ import '../presence/child_repository.dart';
 import '../presence/presence_answer.dart';
 import '../presence/presence_clock.dart';
 import '../presence/presence_repository.dart';
+import 'incidente_detail_screen.dart';
 
-/// Visão global de incidentes para gestão/admin (tab Incidentes do shell).
-/// Lista answers com `flagsSnapshot.incident`, com filtros por dia e criança.
-/// Visão global de incidentes (gestão+). Ver CONTEXT.md "Incidente".
+/// Visão global de incidentes (gestão+): lista filtrável e detalhe ao tocar.
+/// Ver CONTEXT.md "Incidente".
 class IncidentesScreen extends StatefulWidget {
   IncidentesScreen({
     super.key,
@@ -33,6 +33,9 @@ class IncidentesScreen extends StatefulWidget {
 class _IncidentesScreenState extends State<IncidentesScreen> {
   late String? _dayKey = widget.initialDayKey;
   String? _childId;
+  RecordedPhase? _phase;
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
   List<Child> _children = const [];
   List<PresenceIncident> _incidents = const [];
   bool _loading = true;
@@ -41,7 +44,22 @@ class _IncidentesScreenState extends State<IncidentesScreen> {
   @override
   void initState() {
     super.initState();
+    _searchController.addListener(_onSearchChanged);
     _bootstrap();
+  }
+
+  @override
+  void dispose() {
+    _searchController
+      ..removeListener(_onSearchChanged)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _onSearchChanged() {
+    final next = _searchController.text.trim().toLowerCase();
+    if (next == _searchQuery) return;
+    setState(() => _searchQuery = next);
   }
 
   Future<void> _bootstrap() async {
@@ -90,11 +108,28 @@ class _IncidentesScreenState extends State<IncidentesScreen> {
     return childId;
   }
 
+  List<PresenceIncident> get _filteredIncidents {
+    return _incidents.where((incident) {
+      if (_phase != null && incident.answer.recordedPhase != _phase) {
+        return false;
+      }
+      if (_searchQuery.isEmpty) return true;
+      final answer = incident.answer;
+      final haystack = [
+        _childName(incident.childId),
+        answer.questionSnapshot.prompt,
+        answer.displayValue,
+        incident.dayKey,
+        answer.recordedPhase.label,
+      ].join(' ').toLowerCase();
+      return haystack.contains(_searchQuery);
+    }).toList(growable: false);
+  }
+
   Future<void> _pickDay() async {
     final now = PresenceClock.now();
-    final initial = _dayKey != null
-        ? DateTime.tryParse(_dayKey!) ?? now
-        : now;
+    final initial =
+        _dayKey != null ? DateTime.tryParse(_dayKey!) ?? now : now;
     final picked = await showDatePicker(
       context: context,
       initialDate: DateTime(initial.year, initial.month, initial.day),
@@ -112,8 +147,22 @@ class _IncidentesScreenState extends State<IncidentesScreen> {
     await _reload();
   }
 
+  void _openDetail(PresenceIncident incident) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => IncidenteDetailScreen(
+          incident: incident,
+          childName: _childName(incident.childId),
+          presenceRepository: widget.presenceRepository,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Incidentes'),
@@ -129,7 +178,30 @@ class _IncidentesScreenState extends State<IncidentesScreen> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: TextField(
+              key: const ValueKey('incidentes-search'),
+              controller: _searchController,
+              decoration: InputDecoration(
+                labelText: 'Buscar',
+                hintText: 'Criança, pergunta ou resposta',
+                prefixIcon: const Icon(Icons.search),
+                border: const OutlineInputBorder(),
+                isDense: true,
+                suffixIcon: _searchQuery.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Limpar busca',
+                        onPressed: () {
+                          _searchController.clear();
+                        },
+                        icon: const Icon(Icons.clear),
+                      ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: Row(
               children: [
                 Expanded(
@@ -139,6 +211,7 @@ class _IncidentesScreenState extends State<IncidentesScreen> {
                     icon: const Icon(Icons.calendar_today_outlined, size: 18),
                     label: Text(
                       _dayKey == null ? 'Todos os dias' : _dayKey!,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ),
@@ -172,6 +245,52 @@ class _IncidentesScreenState extends State<IncidentesScreen> {
               ],
             ),
           ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: Row(
+              children: [
+                FilterChip(
+                  key: const ValueKey('incidentes-phase-all'),
+                  label: const Text('Todas as fases'),
+                  selected: _phase == null,
+                  onSelected: (_) => setState(() => _phase = null),
+                ),
+                const SizedBox(width: 8),
+                FilterChip(
+                  key: const ValueKey('incidentes-phase-dia'),
+                  label: Text(RecordedPhase.duranteDia.label),
+                  selected: _phase == RecordedPhase.duranteDia,
+                  onSelected: (_) => setState(
+                    () => _phase = RecordedPhase.duranteDia,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilterChip(
+                  key: const ValueKey('incidentes-phase-saida'),
+                  label: Text(RecordedPhase.saida.label),
+                  selected: _phase == RecordedPhase.saida,
+                  onSelected: (_) =>
+                      setState(() => _phase = RecordedPhase.saida),
+                ),
+              ],
+            ),
+          ),
+          if (!_loading && _error == null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  _filteredIncidents.length == 1
+                      ? '1 incidente'
+                      : '${_filteredIncidents.length} incidentes',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                ),
+              ),
+            ),
           Expanded(child: _buildBody(context)),
         ],
       ),
@@ -193,7 +312,9 @@ class _IncidentesScreenState extends State<IncidentesScreen> {
         ),
       );
     }
-    if (_incidents.isEmpty) {
+
+    final visible = _filteredIncidents;
+    if (visible.isEmpty) {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(24),
@@ -205,18 +326,21 @@ class _IncidentesScreenState extends State<IncidentesScreen> {
       );
     }
 
+    final scheme = Theme.of(context).colorScheme;
+
     return ListView.separated(
       key: const ValueKey('incidentes-list'),
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
-      itemCount: _incidents.length,
+      itemCount: visible.length,
       separatorBuilder: (_, _) => const Divider(height: 1),
       itemBuilder: (context, index) {
-        final incident = _incidents[index];
+        final incident = visible[index];
         final answer = incident.answer;
         final when = answer.recordedAt ?? answer.createdAt;
         final subtitle = [
           incident.dayKey,
           if (when != null) _formatTime(when),
+          answer.recordedPhase.label,
           answer.displayValue,
         ].where((s) => s.isNotEmpty).join(' · ');
 
@@ -233,18 +357,14 @@ class _IncidentesScreenState extends State<IncidentesScreen> {
                     showLabel: false,
                   ),
                 )
-              : const Icon(Icons.warning_amber_outlined),
+              : Icon(Icons.warning_amber_outlined, color: scheme.error),
           title: Text(_childName(incident.childId)),
           subtitle: Text(
             '${answer.questionSnapshot.prompt}\n$subtitle',
           ),
           isThreeLine: true,
-          onTap: media != null && media.mime.startsWith('image/')
-              ? () => showFormMediaFullscreen(context, media)
-              : null,
-          trailing: media != null && media.mime.startsWith('image/')
-              ? const Icon(Icons.zoom_in)
-              : null,
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _openDetail(incident),
         );
       },
     );

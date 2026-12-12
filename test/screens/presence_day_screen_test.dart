@@ -285,6 +285,11 @@ void main() {
       await tester.tap(find.text('Sofia'));
       await tester.pumpAndSettle();
 
+      // Chooser: Ver estadia vs Saída (sem formulário configurável neste teste).
+      expect(find.text('Ver estadia'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Saída'));
+      await tester.pumpAndSettle();
+
       expect(find.text('Registrar saída?'), findsOneWidget);
       await tester.tap(find.widgetWithText(FilledButton, 'Registrar saída'));
       await tester.pumpAndSettle();
@@ -331,6 +336,10 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Sofia'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ver estadia'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Editar parecer'));
       await tester.pumpAndSettle();
 
       expect(

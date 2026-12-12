@@ -169,4 +169,95 @@ void main() {
       findsNothing,
     );
   });
+
+  testWidgets('toque abre detalhe do incidente', (tester) async {
+    final sofiaId =
+        await childRepository.createChild(name: 'Sofia', createdBy: 'u1');
+    final recordId = await presenceRepository.registerArrival(
+      childId: sofiaId,
+      dayKey: '2026-08-30',
+      arrivedAt: DateTime.utc(2026, 8, 30, 12),
+      createdBy: 'u1',
+    );
+    final answerId = await presenceRepository.registerAnswer(
+      recordId: recordId,
+      question: _incidentQuestion(),
+      value: 'sim',
+      recordedPhase: RecordedPhase.duranteDia,
+      createdBy: 'u1',
+      recordedAt: DateTime.utc(2026, 8, 30, 14),
+    );
+
+    await tester.pumpWidget(
+      _wrap(
+        IncidentesScreen(
+          presenceRepository: presenceRepository,
+          childRepository: childRepository,
+          initialDayKey: '2026-08-30',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(ValueKey('incident-$answerId')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Detalhe do incidente'), findsOneWidget);
+    expect(find.text('Temperatura elevada?'), findsOneWidget);
+    expect(find.text('u1'), findsOneWidget);
+  });
+
+  testWidgets('busca restringe a lista pelo texto', (tester) async {
+    final sofiaId =
+        await childRepository.createChild(name: 'Sofia', createdBy: 'u1');
+    final pedroId =
+        await childRepository.createChild(name: 'Pedro', createdBy: 'u1');
+
+    Future<void> seed(String childId, String promptId) async {
+      final recordId = await presenceRepository.registerArrival(
+        childId: childId,
+        dayKey: '2026-08-30',
+        arrivedAt: DateTime.utc(2026, 8, 30, 12),
+        createdBy: 'u1',
+      );
+      await presenceRepository.registerAnswer(
+        recordId: recordId,
+        question: _incidentQuestion(id: promptId),
+        value: 'sim',
+        recordedPhase: RecordedPhase.duranteDia,
+        createdBy: 'u1',
+        recordedAt: DateTime.utc(2026, 8, 30, 14),
+      );
+    }
+
+    await seed(sofiaId, 'q-sofia');
+    await seed(pedroId, 'q-pedro');
+
+    await tester.pumpWidget(
+      _wrap(
+        IncidentesScreen(
+          presenceRepository: presenceRepository,
+          childRepository: childRepository,
+          initialDayKey: '2026-08-30',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('incidentes-search')),
+      'Pedro',
+    );
+    await tester.pumpAndSettle();
+
+    final list = find.byKey(const ValueKey('incidentes-list'));
+    expect(
+      find.descendant(of: list, matching: find.text('Pedro')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: list, matching: find.text('Sofia')),
+      findsNothing,
+    );
+  });
 }

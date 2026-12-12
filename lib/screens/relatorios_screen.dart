@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../forms/form_media_answer.dart';
+import '../forms/form_media_preview.dart';
 import '../presence/child.dart';
 import '../presence/child_repository.dart';
 import '../presence/presence_answer.dart';
@@ -7,6 +9,8 @@ import '../presence/presence_clock.dart';
 import '../presence/presence_record.dart';
 import '../presence/presence_repository.dart';
 import '../reports/report_aggregation.dart';
+import 'incidente_detail_screen.dart';
+import 'presence_stay_view_screen.dart';
 
 /// Tab Relatórios do responsável: macro->micro só das crianças vinculadas.
 /// Ver CONTEXT.md "Relatórios do responsável".
@@ -144,6 +148,7 @@ class _RelatoriosScreenState extends State<RelatoriosScreen> {
           bundle: bundle,
           period: _period,
           focusDayKey: _focusDayKey,
+          presenceRepository: widget.presenceRepository,
         ),
       ),
     );
@@ -263,9 +268,12 @@ class _ChildMacroCard extends StatelessWidget {
               if (today.hasIncident) ...[
                 const SizedBox(height: 4),
                 Text(
-                  'Incidente registrado hoje',
+                  today.incidentAnswers.length == 1
+                      ? '1 incidente hoje · toque para detalhar'
+                      : '${today.incidentAnswers.length} incidentes hoje · toque para detalhar',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.error,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
@@ -373,11 +381,13 @@ class _RelatorioChildDetailScreen extends StatelessWidget {
     required this.bundle,
     required this.period,
     required this.focusDayKey,
+    required this.presenceRepository,
   });
 
   final _ChildReportBundle bundle;
   final ReportPeriod period;
   final String focusDayKey;
+  final PresenceRepository presenceRepository;
 
   @override
   Widget build(BuildContext context) {
@@ -397,6 +407,13 @@ class _RelatorioChildDetailScreen extends StatelessWidget {
             'Semana ${period.startDayKey} -> ${period.endDayKey}',
             style: theme.textTheme.titleSmall,
           ),
+          const SizedBox(height: 4),
+          Text(
+            'Acompanhamento somente leitura: toque nos dias e incidentes para detalhar.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
           const SizedBox(height: 8),
           _RoutineStrip(routine: bundle.routine),
           const SizedBox(height: 16),
@@ -404,6 +421,7 @@ class _RelatorioChildDetailScreen extends StatelessWidget {
             _DayDetailSection(
               dayKey: dayKey,
               isFocus: dayKey == focusDayKey,
+              child: bundle.child,
               summary: summarizeChildDay(
                 dayKey: dayKey,
                 records: bundle.periodRecords,
@@ -412,6 +430,7 @@ class _RelatorioChildDetailScreen extends StatelessWidget {
               answersByRecordId: bundle.answersByRecordId,
               outlierArrivalIds: outlierArrivalIds,
               outlierDepartureIds: outlierDepartureIds,
+              presenceRepository: presenceRepository,
             ),
             const SizedBox(height: 12),
           ],
@@ -425,55 +444,107 @@ class _DayDetailSection extends StatelessWidget {
   const _DayDetailSection({
     required this.dayKey,
     required this.isFocus,
+    required this.child,
     required this.summary,
     required this.answersByRecordId,
     required this.outlierArrivalIds,
     required this.outlierDepartureIds,
+    required this.presenceRepository,
   });
 
   final String dayKey;
   final bool isFocus;
+  final Child child;
   final ChildDaySummary summary;
   final Map<String, List<PresenceAnswer>> answersByRecordId;
   final Set<String> outlierArrivalIds;
   final Set<String> outlierDepartureIds;
+  final PresenceRepository presenceRepository;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
+    final scheme = theme.colorScheme;
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+        key: ValueKey('relatorio-day-$dayKey'),
+        initiallyExpanded: isFocus || summary.hasIncident,
+        title: Row(
           children: [
-            Text(
-              dayKey,
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: isFocus ? FontWeight.w700 : FontWeight.w500,
+            Expanded(
+              child: Text(
+                dayKey,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: isFocus ? FontWeight.w700 : FontWeight.w500,
+                ),
               ),
             ),
-            const SizedBox(width: 8),
             _WellbeingChip(wellbeing: summary.wellbeing),
           ],
         ),
-        const SizedBox(height: 4),
-        Text(_statusLabel(summary.status)),
-        if (summary.records.isEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              'Sem registro neste dia.',
-              style: theme.textTheme.bodySmall,
+        subtitle: Text(_statusLabel(summary.status)),
+        childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        children: [
+          if (summary.records.isNotEmpty)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: ValueKey('relatorio-ver-estadia-$dayKey'),
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (context) => PresenceStayViewScreen(
+                        childId: child.id,
+                        childName: child.name,
+                        dayKey: dayKey,
+                        presenceRepository: presenceRepository,
+                      ),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.visibility_outlined, size: 18),
+                label: const Text('Ver estadia completa'),
+              ),
             ),
-          ),
-        for (final record in summary.records)
-          _RecordAnswersTile(
-            record: record,
-            answers: answersByRecordId[record.id] ?? const [],
-            arrivalOutlier: outlierArrivalIds.contains(record.id),
-            departureOutlier: outlierDepartureIds.contains(record.id),
-          ),
-      ],
+          if (summary.hasIncident)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                children: [
+                  Icon(Icons.warning_amber_outlined,
+                      color: scheme.error, size: 18),
+                  const SizedBox(width: 6),
+                  Text(
+                    '${summary.incidentAnswers.length} incidente(s)',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.error,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (summary.records.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'Sem registro neste dia.',
+                style: theme.textTheme.bodySmall,
+              ),
+            ),
+          for (final record in summary.records)
+            _RecordAnswersTile(
+              record: record,
+              childName: child.name,
+              answers: answersByRecordId[record.id] ?? const [],
+              arrivalOutlier: outlierArrivalIds.contains(record.id),
+              departureOutlier: outlierDepartureIds.contains(record.id),
+              presenceRepository: presenceRepository,
+            ),
+        ],
+      ),
     );
   }
 }
@@ -481,24 +552,30 @@ class _DayDetailSection extends StatelessWidget {
 class _RecordAnswersTile extends StatelessWidget {
   const _RecordAnswersTile({
     required this.record,
+    required this.childName,
     required this.answers,
     required this.arrivalOutlier,
     required this.departureOutlier,
+    required this.presenceRepository,
   });
 
   final PresenceRecord record;
+  final String childName;
   final List<PresenceAnswer> answers;
   final bool arrivalOutlier;
   final bool departureOutlier;
+  final PresenceRepository presenceRepository;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final arrival = formatMinutesOfDay(minutesOfDay(record.arrivedAt));
     final departure = record.departedAt == null
         ? '-'
         : formatMinutesOfDay(minutesOfDay(record.departedAt!));
-    final lines = answerDisplayLines(answers);
+    final incidents = answers.where((a) => a.isIncident).toList();
+    final routine = answers.where((a) => !a.isIncident).toList();
 
     return Card(
       key: ValueKey('relatorio-record-${record.id}'),
@@ -526,23 +603,98 @@ class _RecordAnswersTile extends StatelessWidget {
                   color: theme.colorScheme.tertiary,
                 ),
               ),
-            if (lines.isEmpty)
+            if (incidents.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Incidentes',
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: scheme.error,
+                ),
+              ),
+              for (final answer in incidents)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  leading: Icon(
+                    Icons.warning_amber_outlined,
+                    color: scheme.error,
+                  ),
+                  title: Text(answer.questionSnapshot.prompt),
+                  subtitle: Text(
+                    [
+                      answer.recordedPhase.label,
+                      if (answer.displayValue.isNotEmpty) answer.displayValue,
+                    ].join(' · '),
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (context) => IncidenteDetailScreen(
+                          incident: PresenceIncident(
+                            answer: answer,
+                            recordId: record.id,
+                            childId: record.childId,
+                            dayKey: record.dayKey,
+                          ),
+                          childName: childName,
+                          presenceRepository: presenceRepository,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+            ],
+            if (routine.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text('Ocorrências e saída', style: theme.textTheme.labelLarge),
+              for (final answer in routine)
+                _ReportAnswerLine(answer: answer),
+            ],
+            if (answers.isEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
                   'Sem ocorrências neste registro.',
                   style: theme.textTheme.bodySmall,
                 ),
-              )
-            else
-              for (final line in lines)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(line),
-                ),
+              ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _ReportAnswerLine extends StatelessWidget {
+  const _ReportAnswerLine({required this.answer});
+
+  final PresenceAnswer answer;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = FormMediaAnswer.tryParse(answer.value);
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      dense: true,
+      leading: media != null && media.mime.startsWith('image/')
+          ? SizedBox(
+              width: 36,
+              height: 36,
+              child: FormMediaPreview(
+                media: media,
+                maxHeight: 36,
+                showLabel: false,
+              ),
+            )
+          : const Icon(Icons.notes_outlined, size: 20),
+      title: Text(
+        '${answer.questionSnapshot.prompt}: ${answer.displayValue}',
+      ),
+      subtitle: Text(answer.recordedPhase.label),
+      onTap: media != null && media.mime.startsWith('image/')
+          ? () => showFormMediaFullscreen(context, media)
+          : null,
     );
   }
 }
