@@ -123,14 +123,24 @@ void main() {
     expect(selected, ShellModule.mural);
   });
 
-  testWidgets('alterna tema ao tocar no item de tema', (tester) async {
+  testWidgets('segmento de tema seleciona claro / escuro / auto', (tester) async {
     final theme = ThemeController();
     await pumpMenu(tester, role: UserRole.cuidador, themeController: theme);
 
-    expect(find.text('Tema do sistema'), findsOneWidget);
-    await tester.tap(find.text('Tema do sistema'));
+    expect(find.text('Auto'), findsOneWidget);
+    expect(find.text('Claro'), findsOneWidget);
+    expect(find.text('Escuro'), findsOneWidget);
+
+    await tester.tap(find.text('Claro'));
     await tester.pumpAndSettle();
     expect(theme.mode, ThemeMode.light);
-    expect(find.text('Tema claro'), findsOneWidget);
+
+    await tester.tap(find.text('Escuro'));
+    await tester.pumpAndSettle();
+    expect(theme.mode, ThemeMode.dark);
+
+    await tester.tap(find.text('Auto'));
+    await tester.pumpAndSettle();
+    expect(theme.mode, ThemeMode.system);
   });
 }

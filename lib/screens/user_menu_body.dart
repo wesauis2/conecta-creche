@@ -126,18 +126,48 @@ class UserMenuBody extends StatelessWidget {
           title: const Text('Perfil'),
           onTap: onOpenProfile,
         ),
+        const SizedBox(height: 8),
+        Text(
+          'Tema',
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+        ),
+        const SizedBox(height: 8),
         ListenableBuilder(
           listenable: themeController,
           builder: (context, _) {
-            return ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(themeController.icon),
-              title: Text(themeController.label),
-              subtitle: const Text('Toque para alternar'),
-              onTap: themeController.cycle,
+            return SegmentedButton<ThemeMode>(
+              segments: const [
+                ButtonSegment<ThemeMode>(
+                  value: ThemeMode.system,
+                  icon: Icon(Icons.brightness_auto_outlined),
+                  label: Text('Auto'),
+                  tooltip: 'Tema do sistema',
+                ),
+                ButtonSegment<ThemeMode>(
+                  value: ThemeMode.light,
+                  icon: Icon(Icons.light_mode_outlined),
+                  label: Text('Claro'),
+                  tooltip: 'Tema claro',
+                ),
+                ButtonSegment<ThemeMode>(
+                  value: ThemeMode.dark,
+                  icon: Icon(Icons.dark_mode_outlined),
+                  label: Text('Escuro'),
+                  tooltip: 'Tema escuro',
+                ),
+              ],
+              selected: {themeController.mode},
+              onSelectionChanged: (selected) {
+                if (selected.isEmpty) return;
+                themeController.setMode(selected.first);
+              },
+              showSelectedIcon: false,
             );
           },
         ),
+        const SizedBox(height: 8),
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.logout),

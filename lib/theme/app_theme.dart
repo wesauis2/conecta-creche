@@ -2,25 +2,30 @@ import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
 
+/// Temas claro/escuro com contraste WCAG 2.2 AA (texto ≥ 4.5:1 no fundo).
+/// Fundo claro -> texto escuro; fundo escuro -> texto claro.
+/// https://www.gov.uk/service-manual/helping-people-to-use-your-service/understanding-wcag
 abstract final class AppTheme {
   static ThemeData get light {
+    final onPrimaryFill = AppColors.onBrand(AppColors.primary);
     final scheme = ColorScheme.light(
-      primary: AppColors.primary,
-      onPrimary: AppColors.ink,
+      // primary/secondary/tertiary: tons escuros para texto/ícones no creme.
+      primary: AppColors.primaryText,
+      onPrimary: Colors.white,
       primaryContainer: AppColors.primaryContainer,
-      onPrimaryContainer: AppColors.ink,
-      secondary: AppColors.lightBlue,
-      onSecondary: AppColors.ink,
-      secondaryContainer: const Color(0xFFD6EEF8),
-      onSecondaryContainer: AppColors.ink,
-      tertiary: AppColors.mint,
-      onTertiary: AppColors.ink,
-      tertiaryContainer: const Color(0xFFDCEFE4),
-      onTertiaryContainer: AppColors.ink,
+      onPrimaryContainer: AppColors.onBrand(AppColors.primaryContainer),
+      secondary: AppColors.lightBlueText,
+      onSecondary: Colors.white,
+      secondaryContainer: AppColors.secondaryContainer,
+      onSecondaryContainer: AppColors.onBrand(AppColors.secondaryContainer),
+      tertiary: AppColors.mintText,
+      onTertiary: Colors.white,
+      tertiaryContainer: AppColors.tertiaryContainer,
+      onTertiaryContainer: AppColors.onBrand(AppColors.tertiaryContainer),
       surface: AppColors.cream,
       onSurface: AppColors.ink,
-      onSurfaceVariant: AppColors.ink.withValues(alpha: 0.72),
-      outline: AppColors.ink.withValues(alpha: 0.28),
+      onSurfaceVariant: AppColors.ink.withValues(alpha: 0.78),
+      outline: AppColors.ink.withValues(alpha: 0.35),
       error: const Color(0xFFB3261E),
       onError: Colors.white,
     );
@@ -44,14 +49,15 @@ abstract final class AppTheme {
       ),
       chipTheme: ChipThemeData(
         selectedColor: AppColors.primary,
-        checkmarkColor: AppColors.ink,
+        secondarySelectedColor: AppColors.primary,
+        checkmarkColor: onPrimaryFill,
         labelStyle: const TextStyle(color: AppColors.ink),
-        secondaryLabelStyle: const TextStyle(color: AppColors.ink),
+        secondaryLabelStyle: TextStyle(color: onPrimaryFill),
         side: BorderSide(color: AppColors.ink.withValues(alpha: 0.2)),
       ),
-      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: AppColors.primary,
-        foregroundColor: AppColors.ink,
+        foregroundColor: onPrimaryFill,
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.cream,
@@ -74,32 +80,48 @@ abstract final class AppTheme {
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.primary,
-          foregroundColor: AppColors.ink,
+          foregroundColor: onPrimaryFill,
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
-          foregroundColor: AppColors.ink,
+          foregroundColor: onPrimaryFill,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(foregroundColor: AppColors.primaryText),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.primaryText,
+          side: BorderSide(color: AppColors.primaryText.withValues(alpha: 0.45)),
         ),
       ),
     );
   }
 
   static ThemeData get dark {
+    final onPrimaryFill = AppColors.onBrand(AppColors.primary);
+    final onSecondaryFill = AppColors.onBrand(AppColors.lightBlue);
+    final onTertiaryFill = AppColors.onBrand(AppColors.mint);
+    final primaryContainer = const Color(0xFF6B3F36);
+    final mutedContainer = const Color(0xFF3A3A3A);
+
     final scheme = ColorScheme.dark(
+      // Pastéis claros como primary: on* sempre escuro (WCAG AA no preenchimento).
       primary: AppColors.primary,
-      onPrimary: AppColors.ink,
-      primaryContainer: const Color(0xFF6B3F36),
-      onPrimaryContainer: AppColors.cream,
+      onPrimary: onPrimaryFill,
+      primaryContainer: primaryContainer,
+      onPrimaryContainer: AppColors.onBrand(primaryContainer),
       secondary: AppColors.lightBlue,
-      onSecondary: AppColors.ink,
-      secondaryContainer: const Color(0xFF2F5566),
-      onSecondaryContainer: AppColors.cream,
+      onSecondary: onSecondaryFill,
+      secondaryContainer: mutedContainer,
+      onSecondaryContainer: AppColors.onBrand(mutedContainer),
       tertiary: AppColors.mint,
-      onTertiary: AppColors.ink,
-      tertiaryContainer: const Color(0xFF2F4F3E),
-      onTertiaryContainer: AppColors.cream,
+      onTertiary: onTertiaryFill,
+      tertiaryContainer: mutedContainer,
+      onTertiaryContainer: AppColors.onBrand(mutedContainer),
       surface: AppColors.darkSurface,
       onSurface: AppColors.cream,
       onSurfaceVariant: AppColors.cream.withValues(alpha: 0.75),
@@ -127,15 +149,18 @@ abstract final class AppTheme {
         ),
       ),
       chipTheme: ChipThemeData(
-        selectedColor: AppColors.primary.withValues(alpha: 0.85),
-        checkmarkColor: AppColors.ink,
+        selectedColor: AppColors.primary,
+        secondarySelectedColor: AppColors.primary,
+        checkmarkColor: onPrimaryFill,
+        // Não selecionado: texto claro no fundo escuro.
         labelStyle: const TextStyle(color: AppColors.cream),
-        secondaryLabelStyle: const TextStyle(color: AppColors.cream),
+        // Selecionado (ChoiceChip): texto escuro no pêssego claro.
+        secondaryLabelStyle: TextStyle(color: onPrimaryFill),
         side: BorderSide(color: AppColors.cream.withValues(alpha: 0.2)),
       ),
-      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: AppColors.primary,
-        foregroundColor: AppColors.ink,
+        foregroundColor: onPrimaryFill,
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.darkSurface,
@@ -160,13 +185,22 @@ abstract final class AppTheme {
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.primary,
-          foregroundColor: AppColors.ink,
+          foregroundColor: onPrimaryFill,
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
-          foregroundColor: AppColors.ink,
+          foregroundColor: onPrimaryFill,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(foregroundColor: AppColors.primary),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.primary,
+          side: BorderSide(color: AppColors.primary.withValues(alpha: 0.55)),
         ),
       ),
     );

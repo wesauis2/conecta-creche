@@ -19,7 +19,7 @@ import 'theme/app_theme.dart';
 import 'theme/theme_controller.dart';
 import 'users/user_repository.dart';
 
-class ConectaCrecheApp extends StatelessWidget {
+class ConectaCrecheApp extends StatefulWidget {
   ConectaCrecheApp({
     super.key,
     required this.authService,
@@ -60,58 +60,76 @@ class ConectaCrecheApp extends StatelessWidget {
   final Object? bootstrapError;
 
   @override
+  State<ConectaCrecheApp> createState() => _ConectaCrecheAppState();
+}
+
+class _ConectaCrecheAppState extends State<ConectaCrecheApp> {
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+
+  @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: themeController,
-      builder: (context, _) {
-        if (bootstrapError != null) {
+    // `child` estável + navigatorKey: troca de tema só reaplica Theme,
+    // sem remontar rotas / auth / tabs.
+    if (widget.bootstrapError != null) {
+      return ListenableBuilder(
+        listenable: widget.themeController,
+        builder: (context, child) {
           return MaterialApp(
+            navigatorKey: _navigatorKey,
             theme: AppTheme.light,
             darkTheme: AppTheme.dark,
-            themeMode: themeController.mode,
-            home: BootstrapErrorScreen(error: bootstrapError!),
+            themeMode: widget.themeController.mode,
+            home: child,
           );
-        }
+        },
+        child: BootstrapErrorScreen(error: widget.bootstrapError!),
+      );
+    }
 
+    return ListenableBuilder(
+      listenable: widget.themeController,
+      builder: (context, child) {
         return MaterialApp(
+          navigatorKey: _navigatorKey,
           title: 'Conecta Creche',
           theme: AppTheme.light,
           darkTheme: AppTheme.dark,
-          themeMode: themeController.mode,
-          home: StreamBuilder<User?>(
-            stream: authService.authStateChanges,
-            builder: (context, snapshot) {
-              final user = snapshot.data;
-              if (user == null) {
-                return SignInScreen(authService: authService);
-              }
-              return UserSyncGate(
-                user: user,
-                userRepository: userRepository,
-                child: SignedInScreen(
-                  user: user,
-                  authService: authService,
-                  userRepository: userRepository,
-                  childRepository: childRepository,
-                  presenceRepository: presenceRepository,
-                  formQuestionRepository: formQuestionRepository,
-                  levelRepository: levelRepository,
-                  classRepository: classRepository,
-                  muralRepository: muralRepository,
-                  notificationRepository: notificationRepository,
-                  muralReadsRepository: muralReadsRepository,
-                  themeController: themeController,
-                ),
-              );
-            },
-          ),
+          themeMode: widget.themeController.mode,
+          home: child,
         );
       },
+      child: StreamBuilder<User?>(
+        stream: widget.authService.authStateChanges,
+        builder: (context, snapshot) {
+          final user = snapshot.data;
+          if (user == null) {
+            return SignInScreen(authService: widget.authService);
+          }
+          return UserSyncGate(
+            user: user,
+            userRepository: widget.userRepository,
+            child: SignedInScreen(
+              user: user,
+              authService: widget.authService,
+              userRepository: widget.userRepository,
+              childRepository: widget.childRepository,
+              presenceRepository: widget.presenceRepository,
+              formQuestionRepository: widget.formQuestionRepository,
+              levelRepository: widget.levelRepository,
+              classRepository: widget.classRepository,
+              muralRepository: widget.muralRepository,
+              notificationRepository: widget.notificationRepository,
+              muralReadsRepository: widget.muralReadsRepository,
+              themeController: widget.themeController,
+            ),
+          );
+        },
+      ),
     );
   }
 }
 
-class ConfigMissingApp extends StatelessWidget {
+class ConfigMissingApp extends StatefulWidget {
   const ConfigMissingApp({
     super.key,
     required this.themeController,
@@ -120,18 +138,27 @@ class ConfigMissingApp extends StatelessWidget {
   final ThemeController themeController;
 
   @override
+  State<ConfigMissingApp> createState() => _ConfigMissingAppState();
+}
+
+class _ConfigMissingAppState extends State<ConfigMissingApp> {
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+
+  @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: themeController,
-      builder: (context, _) {
+      listenable: widget.themeController,
+      builder: (context, child) {
         return MaterialApp(
+          navigatorKey: _navigatorKey,
           title: 'Conecta Creche',
           theme: AppTheme.light,
           darkTheme: AppTheme.dark,
-          themeMode: themeController.mode,
-          home: const ConfigMissingScreen(),
+          themeMode: widget.themeController.mode,
+          home: child,
         );
       },
+      child: const ConfigMissingScreen(),
     );
   }
 }

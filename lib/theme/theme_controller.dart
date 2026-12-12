@@ -35,26 +35,4 @@ class ThemeController extends ChangeNotifier {
       },
     );
   }
-
-  /// Ciclo: sistema -> claro -> escuro -> sistema.
-  Future<void> cycle() {
-    final next = switch (_mode) {
-      ThemeMode.system => ThemeMode.light,
-      ThemeMode.light => ThemeMode.dark,
-      ThemeMode.dark => ThemeMode.system,
-    };
-    return setMode(next);
-  }
-
-  String get label => switch (_mode) {
-        ThemeMode.system => 'Tema do sistema',
-        ThemeMode.light => 'Tema claro',
-        ThemeMode.dark => 'Tema escuro',
-      };
-
-  IconData get icon => switch (_mode) {
-        ThemeMode.system => Icons.brightness_auto_outlined,
-        ThemeMode.light => Icons.light_mode_outlined,
-        ThemeMode.dark => Icons.dark_mode_outlined,
-      };
 }
