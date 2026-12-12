@@ -10,7 +10,7 @@ import 'presence_gestao_screen.dart';
 
 /// Routes to the right presença home surface for `profile.role`: gestão/
 /// admin land on the aggregate view, cuidador lands on the day view, and
-/// other roles (responsável/convidado) get a placeholder - they never reach
+/// other roles (responsável/convidado) get a placeholder: they never reach
 /// the presence tab. See CONTEXT.md "Visão do cuidador" / "Visão da gestão".
 ///
 /// Depends on [profile] and the presence repos (no `GoogleAuthService`), so

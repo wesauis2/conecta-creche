@@ -51,7 +51,7 @@ class GoogleAuthService {
           'Google Sign-In sem serverClientId. No Firebase: ative o provedor '
           'Google, adicione um app Web (ou confira o ID do cliente Web), '
           'cadastre o SHA-1 do keystore no app Android e baixe de novo o '
-          'google-services.json. Ver docs/credentials.md.',
+          'google-services.json (execute ./sh/firebase-setup.sh).',
         );
       }
       rethrow;

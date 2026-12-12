@@ -7,7 +7,7 @@
 // Rodar num emulador/celular Android já conectado:
 //   flutter run -t lib/dev/preview_responsaveis.dart
 //
-// Não faz parte do app final - apenas uma porta de entrada auxiliar
+// Não faz parte do app final: apenas uma porta de entrada auxiliar
 // para testar a interface durante o desenvolvimento.
 import 'package:flutter/material.dart';
 
@@ -24,7 +24,7 @@ class _PreviewApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Conecta Creche - Preview Responsáveis',
+      title: 'Conecta Creche: Preview Responsáveis',
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: ThemeMode.system,

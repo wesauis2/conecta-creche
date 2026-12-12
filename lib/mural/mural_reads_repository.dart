@@ -3,7 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'mural_read.dart';
 
 /// Persistência de confirmações de leitura do mural (RF0016).
-/// Ver docs/requisitos/mural-leitura.md.
+/// Persistência de `mural_reads`. Ver CONTEXT.md "Mural".
 abstract class MuralReadsRepository {
   /// Registra (ou atualiza `lastSeenAt`) a visualização do post.
   /// Idempotente por (`postId`, `uid`, `channel`).

@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// Canal de acesso ao visualizar um comunicado. Ver
-/// docs/requisitos/mural-leitura.md (RF0016).
+/// Registro de leitura idempotente. Ver CONTEXT.md "Mural".
 enum MuralReadChannel {
   mural,
   notification;
@@ -19,7 +19,7 @@ enum MuralReadChannel {
   }
 }
 
-/// Registro em `mural_reads/{id}` - leitura idempotente por
+/// Registro em `mural_reads/{id}`: leitura idempotente por
 /// (`postId`, `uid`, `channel`).
 class MuralRead {
   const MuralRead({

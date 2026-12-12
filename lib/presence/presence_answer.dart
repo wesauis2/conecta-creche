@@ -141,7 +141,7 @@ class PresenceAnswer {
       }
       final base = label ?? optionId ?? '';
       if (other != null && other.trim().isNotEmpty) {
-        return base.isEmpty ? other : '$base - $other';
+        return base.isEmpty ? other : '$base: $other';
       }
       return base;
     }
@@ -266,7 +266,7 @@ class PresenceRecordClosedException implements Exception {
 }
 
 /// Rascunho de resposta a gravar no momento da saída
-/// (`recordedPhase=saida`). Ver docs/requisitos/presenca-rotina.md.
+/// (`recordedPhase=saida`). Ver CONTEXT.md "Saída" e "Resposta".
 class DepartureAnswerDraft {
   const DepartureAnswerDraft({
     required this.question,

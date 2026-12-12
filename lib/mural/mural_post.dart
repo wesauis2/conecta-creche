@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
-/// Tipo de publicação do mural. Ver docs/requisitos/mural.md.
+/// Tipo de publicação do mural. Ver CONTEXT.md "Mural".
 enum MuralPostKind {
   comunicado,
   evento,
@@ -59,7 +59,7 @@ class MuralPost {
   final DateTime effectiveAt;
 
   /// Se true e `effectiveAt <= now` no create, emite notificação/FCM.
-  /// Ver docs/requisitos/notificacoes-push.md.
+  /// Se true no create, gera entrada em `notifications` (FCM pending).
   final bool requiresNotification;
 
   final DateTime? createdAt;

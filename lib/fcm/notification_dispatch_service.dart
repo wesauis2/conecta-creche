@@ -22,7 +22,7 @@ class NotificationDispatchResult {
 }
 
 /// Cria registros em `notifications/` e tenta push via [FcmSender].
-/// Ver docs/requisitos/notificacoes-push.md (RF0004).
+/// Dispara FCM a partir de `notifications` com fcmStatus=pending.
 class NotificationDispatchService {
   NotificationDispatchService({
     required NotificationsRepository notifications,

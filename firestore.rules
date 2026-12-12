@@ -113,8 +113,8 @@ service cloud.firestore {
     }
 
     // ---------------------------------------------------------------------------
-    // Matriz FINAL - docs/requisitos/papeis-acesso.md
-    // Publish manual: docs/firestore-rules.md (não há deploy automático).
+    // Matriz FINAL de papéis e coleções (tabela abaixo).
+    // Publicação na nuvem: firebase deploy --only firestore:rules (manual).
     //
     // | Coleção / campo              | Read                               | Write                                |
     // |------------------------------|------------------------------------|--------------------------------------|
@@ -288,7 +288,7 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Placeholder - docs/requisitos/notificacoes-push.md (ticket FCM).
+    // Tokens FCM por device (dono lê/escreve o próprio).
     match /fcm_tokens/{tokenId} {
       allow get, list: if signedIn()
         && resource.data.uid == request.auth.uid;
@@ -301,7 +301,7 @@ service cloud.firestore {
         && resource.data.uid == request.auth.uid;
     }
 
-    // Placeholders - docs/requisitos/niveis-turmas.md (RF0010).
+    // Níveis, turmas e salas (catálogo gestão+).
     match /levels/{levelId} {
       allow get, list: if isCaregiverPlus();
       allow create, update: if isGestaoPlus();
@@ -320,7 +320,7 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // `mural_reads` (docs/requisitos/mural-leitura.md - RF0016).
+    // `mural_reads`: confirmação de leitura do mural/notificação (dono + gestão+).
     match /mural_reads/{readId} {
       allow get: if signedIn()
         && (resource.data.uid == request.auth.uid || isGestaoPlus());

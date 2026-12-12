@@ -189,7 +189,6 @@ function Finish-Wizard {
 
     Write-Host ""
     Note "Proximo passo: flutter pub get; flutter run"
-    Note "Referencia: docs/credentials.md"
     Write-Host ""
 }
 
@@ -246,7 +245,7 @@ Step "Clique em 'Criar banco de dados' se ainda nao existir."
 Step "Escolha o modo de producao (as regras versionadas no repo serao aplicadas depois)."
 Step "Selecione a regiao mais proxima (ex.: southamerica-east1 - Sao Paulo)."
 Pause-Wizard "Firestore criado?"
-Note "Promocao de admin (role gestao): edicao manual no console - ver docs/credentials.md"
+Note "Promocao de admin (role gestao): edite user_roles/{uid} no Firestore Console."
 
 # 4. google-services.json
 Stage "App Android e google-services.json" 8
@@ -284,11 +283,11 @@ if (Test-Path -LiteralPath $googleServicesPath -PathType Leaf) {
         Write-Host "  [OK] google-services.json possui oauth_client Web (serverClientId)" -ForegroundColor Green
     } else {
         $script:SKIPPED += "corrigir oauth Web em google-services.json (serverClientId)"
-        Warn "JSON incompleto - verifique o app Web/OAuth client_type 3 em docs/credentials.md"
+        Warn "JSON incompleto - falta oauth_client Web (client_type 3); use sh/verify-google-sign-in.sh"
     }
 }
 
-Note "iOS (ios/Runner/GoogleService-Info.plist) e opcional esta semana - veja docs/credentials.md"
+Note "iOS (ios/Runner/GoogleService-Info.plist) e opcional nesta fase do projeto."
 
 # 5. FlutterFire configure
 Stage "FlutterFire - firebase_options.dart (opcional)" 2
@@ -334,8 +333,6 @@ if ($flutterfire -and $FIREBASE_PROJECT_ID) {
 # 6. Verificar .gitignore
 Stage "Verificar .gitignore" 2
 Say "Confirmamos que credenciais nao entram no git."
-Note "Referencia: docs/credentials.md"
-
 $CREDENTIAL_PATHS = @(
     "android/app/google-services.json",
     "lib/firebase_options.dart",

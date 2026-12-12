@@ -17,8 +17,8 @@ enum FcmPlatform {
   }
 }
 
-/// Registro em `fcm_tokens/{id}` - token FCM do device ligado ao uid.
-/// Ver docs/requisitos/notificacoes-push.md.
+/// Registro em `fcm_tokens/{id}`: token FCM do device ligado ao uid.
+/// Ver CONTEXT.md e regras em `fcm_tokens/{id}`.
 class FcmToken {
   const FcmToken({
     required this.id,

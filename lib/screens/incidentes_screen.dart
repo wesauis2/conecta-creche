@@ -10,7 +10,7 @@ import '../presence/presence_repository.dart';
 
 /// Visão global de incidentes para gestão/admin (tab Incidentes do shell).
 /// Lista answers com `flagsSnapshot.incident`, com filtros por dia e criança.
-/// Ver docs/requisitos/shell-navegacao.md e CONTEXT.md "Incidente".
+/// Visão global de incidentes (gestão+). Ver CONTEXT.md "Incidente".
 class IncidentesScreen extends StatefulWidget {
   IncidentesScreen({
     super.key,
@@ -105,7 +105,7 @@ class _IncidentesScreenState extends State<IncidentesScreen> {
       confirmText: 'Filtrar',
     );
     if (!mounted) return;
-    // cancelText still returns null - treat as "todos os dias".
+    // cancelText still returns null: treat as "todos os dias".
     setState(() {
       _dayKey = picked == null ? null : PresenceClock.dayKeyFor(picked);
     });

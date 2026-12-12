@@ -28,7 +28,7 @@ Future<void> main(List<String> args) async {
 
   if (parsed.dryRun) {
     stdout.writeln(
-      'Pacote default (${package.length} perguntas) - dry-run, sem gravar:',
+      'Pacote default (${package.length} perguntas): dry-run, sem gravar:',
     );
     for (final q in package) {
       final flags = <String>[

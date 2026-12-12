@@ -43,7 +43,7 @@ class _PreviewApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Conecta Creche - Preview Mural',
+      title: 'Conecta Creche: Preview Mural',
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: ThemeMode.system,

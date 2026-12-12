@@ -2,7 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// Turma do ano letivo em `classes/{id}`.
 /// Sala é texto opcional na v1 (sem coleção `classrooms`).
-/// Ver CONTEXT.md "Turma" e docs/requisitos/niveis-turmas.md.
+/// Ver CONTEXT.md "Turma".
 class SchoolClass {
   const SchoolClass({
     required this.id,

@@ -23,8 +23,7 @@ class UserMenuBody extends StatelessWidget {
 
   final UserProfile profile;
 
-  /// Module tabs excluding [ShellModule.menu] - shown as shortcuts that
-  /// select the corresponding bottom tab.
+  /// Tabs de módulo exceto [ShellModule.menu]: atalhos que selecionam a tab inferior.
   final List<ShellTabSpec> moduleTabs;
 
   final void Function(ShellModule module) onSelectModule;

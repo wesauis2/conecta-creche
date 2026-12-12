@@ -50,7 +50,7 @@ abstract class MuralPostsRepository {
   });
 }
 
-/// Acesso Firestore a `mural_posts`. Ver docs/requisitos/mural.md.
+/// Acesso Firestore a `mural_posts`. Ver CONTEXT.md "Mural".
 class MuralRepository implements MuralPostsRepository {
   MuralRepository({
     FirebaseFirestore? firestore,
@@ -65,7 +65,7 @@ class MuralRepository implements MuralPostsRepository {
       _firestore.collection('mural_posts');
 
   /// Cria publicação. Se [effectiveAt] for omitido, copia [releasedAt]
-  /// (ou "agora" quando ambos omitidos - publicação imediata).
+  /// (ou "agora" quando ambos omitidos: publicação imediata).
   /// Com [requiresNotification] e efetivo agora: grava feed + tenta FCM.
   @override
   Future<String> createPost({

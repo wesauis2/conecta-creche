@@ -12,8 +12,7 @@ import '../users/user_profile.dart';
 
 /// Formulário de saída: obrigatórias `saida`; reaproveita answers do dia;
 /// extras/opcionais só para ciência. Confirmar grava drafts com
-/// `recordedPhase=saida` e fecha o registro. Ver
-/// docs/requisitos/presenca-rotina.md / formularios-configuraveis.md.
+/// `recordedPhase=saida` e fecha o registro. Ver CONTEXT.md "Saída".
 class ExitFormScreen extends StatefulWidget {
   const ExitFormScreen({
     super.key,
@@ -345,7 +344,7 @@ class _ExitFormScreenState extends State<ExitFormScreen> {
           ),
           const SizedBox(height: 4),
           Text(
-            'Opcionais - responda só se quiser registrar.',
+            'Opcionais: responda só se quiser registrar.',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),

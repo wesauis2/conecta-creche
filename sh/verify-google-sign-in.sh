@@ -36,7 +36,8 @@ if not web_ids:
         "  3. No app Android, adicione SHA-1 (debug e upload: "
         "./sh/create-keystore.sh)\n"
         "  4. Baixe de novo google-services.json -> android/app/\n"
-        "Detalhes: docs/credentials.md#google-sign-in-serverclientid",
+        "No console: ative Google Sign-In, registre app Web (client_type 3) e "
+        "rebaixe o JSON.",
         file=sys.stderr,
     )
     sys.exit(1)

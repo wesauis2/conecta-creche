@@ -9,7 +9,7 @@ import '../presence/presence_repository.dart';
 import '../reports/report_aggregation.dart';
 
 /// Tab Relatórios do responsável: macro->micro só das crianças vinculadas.
-/// Ver docs/requisitos/relatorios-responsavel.md e CONTEXT.md.
+/// Ver CONTEXT.md "Relatórios do responsável".
 class RelatoriosScreen extends StatefulWidget {
   RelatoriosScreen({
     super.key,

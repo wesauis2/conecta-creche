@@ -68,7 +68,7 @@ class _ResponsaveisListScreenState extends State<ResponsaveisListScreen> {
       SnackBar(
         content: Text(
           existente == null
-              ? 'Responsável cadastrado (simulação - ainda não integrado ao Firestore).'
+              ? 'Responsável cadastrado (simulação: ainda não integrado ao Firestore).'
               : 'Responsável atualizado (simulação).',
         ),
       ),

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Paleta Conecta Creche - cores da marca / ícone.
+/// Paleta Conecta Creche: cores da marca / ícone.
 abstract final class AppColors {
   static const Color primary = Color(0xFFF4A896); // Pêssego
   static const Color lightBlue = Color(0xFF8ECAE6); // Azul-claro

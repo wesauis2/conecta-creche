@@ -69,7 +69,7 @@ void main() {
     expect(find.text('Antigo'), findsOneWidget);
     expect(find.text('Ainda não liberado'), findsNothing);
 
-    // Compact: body truncated - location hidden until expand.
+    // Compact: body truncated: location hidden until expand.
     expect(find.text('Parque'), findsNothing);
 
     await tester.tap(find.text('Evento futuro'));

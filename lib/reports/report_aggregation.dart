@@ -16,7 +16,7 @@ enum ChildDayPresenceStatus {
 
 /// Leitura macro de bem-estar do dia (UI do responsável).
 ///
-/// "Bem" = saiu + sem incidente (ver docs/requisitos/relatorios-responsavel.md).
+/// "Bem" = saiu no dia e sem incidente naquele registro.
 enum ChildDayWellbeing {
   well,
   attention,

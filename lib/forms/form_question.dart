@@ -65,7 +65,7 @@ class FormQuestionOption {
   int get hashCode => Object.hash(id, label);
 }
 
-/// Flags de UX / visibilidade. Ver `docs/requisitos/formularios-configuraveis.md`.
+/// Flags de UX / visibilidade. Ver CONTEXT.md "Formulário configurável".
 class FormQuestionFlags {
   const FormQuestionFlags({
     this.duranteDia = false,
@@ -143,7 +143,7 @@ class FormQuestionFlags {
 }
 
 /// Filtros da tela de config que simulam a visão do cuidador
-/// (lista única; views filtradas - não bancos separados).
+/// (lista única; views filtradas: não bancos separados).
 enum FormCaregiverViewFilter {
   todas,
   duranteDia,
@@ -190,7 +190,7 @@ class FormQuestion {
   final int sortIndex;
   final bool active;
 
-  /// Chave estável do pacote default (`docs/requisitos/formularios-configuraveis.md`).
+  /// Chave estável do pacote default de perguntas seed.
   /// Idempotência do seed sem `--replace`.
   final String? seedKey;
   final DateTime? createdAt;

@@ -12,7 +12,7 @@ enum UserRole {
     );
   }
 
-  /// Higher number = more privilege. Used for escalation checks.
+  /// Maior valor = mais privilégio (checagens de escalação de papel).
   int get rank => switch (this) {
         UserRole.admin => 4,
         UserRole.gestao => 3,
@@ -23,29 +23,26 @@ enum UserRole {
 
   bool get canManageUsers => rank >= UserRole.gestao.rank;
 
-  /// Cuidador+ can read/write the day-to-day presence surface (children
-  /// catalog create/rename, chegada/saída+parecer). See CONTEXT.md
+  /// Cuidador+ opera presença no dia (catálogo, chegada/saída, parecer). Ver CONTEXT.md
   /// "Cuidador+".
   bool get canOperatePresence => rank >= UserRole.cuidador.rank;
 
-  /// Gestão+ can inactivate a child in the catalog. See CONTEXT.md
-  /// "Inativação de criança".
+  /// Gestão+ inativa criança no catálogo. Ver CONTEXT.md "Inativação de criança".
   bool get canInactivateChild => rank >= UserRole.gestao.rank;
 
-  /// Gestão+ configures the shared form_questions template. See CONTEXT.md
-  /// "Formulário configurável" and docs/requisitos/formularios-configuraveis.md.
+  /// Gestão+ configura o template compartilhado `form_questions`. Ver CONTEXT.md
+  /// "Formulário configurável".
   bool get canConfigureForms => rank >= UserRole.gestao.rank;
 
   /// Gestão+ cadastra níveis e turmas e vincula crianças. Ver CONTEXT.md
-  /// "Nível" / "Turma" e docs/requisitos/niveis-turmas.md.
+  /// "Nível" e "Turma".
   bool get canManageLevelsAndClasses => rank >= UserRole.gestao.rank;
 
-  /// Gestão+ cria/edita publicações oficiais do mural. Ver CONTEXT.md "Mural"
-  /// e docs/requisitos/mural.md.
+  /// Gestão+ cria/edita publicações oficiais do mural. Ver CONTEXT.md "Mural".
   bool get canPublishMural => rank >= UserRole.gestao.rank;
 
-  /// Only admin can alter arrivedAt/departedAt after creation or hard-delete
-  /// a presence record. See CONTEXT.md "Chegada" / "Saída".
+  /// Só admin altera chegada/saída após criação ou apaga registro. Ver CONTEXT.md
+  /// "Chegada" e "Saída".
   bool get canAdminPresence => rank >= UserRole.admin.rank;
 
   bool canAssign(UserRole target) => target.rank <= rank;

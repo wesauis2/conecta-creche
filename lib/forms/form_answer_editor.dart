@@ -25,7 +25,7 @@ String? initialSelectedOptionId(
 
 /// Inline answer controls for one [FormQuestion] (chips / text / media).
 ///
-/// Layout is prompt then fields - no card. Unselected choice chips use an
+/// Layout is prompt then fields: no card. Unselected choice chips use an
 /// outlined primary look; selected keep the filled ChoiceChip style.
 class FormAnswerEditor extends StatelessWidget {
   const FormAnswerEditor({

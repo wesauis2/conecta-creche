@@ -15,7 +15,7 @@ const String kFcmAndroidChannelName = 'Avisos da creche';
 const String kFcmAndroidChannelDescription =
     'Notificações de avisos, mural e incidentes.';
 
-/// Handler de background/terminated - isolate separado; sem UI.
+/// Handler de background/terminated: isolate separado; sem UI.
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   try {
@@ -33,7 +33,7 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   final body = message.notification?.body ??
       message.data['body'] as String? ??
       '';
-  debugPrint('FCM background: $title - $body');
+  debugPrint('FCM background: $title: $body');
 }
 
 /// Registra/renova token FCM após auth e trata mensagens no Android.
@@ -94,7 +94,7 @@ class FcmMessagingService {
 
       final token = await _messaging.getToken();
       if (token == null || token.isEmpty) {
-        debugPrint('FCM: token vazio - push desabilitado neste device.');
+        debugPrint('FCM: token vazio; push desabilitado neste device.');
         return;
       }
 
@@ -218,7 +218,7 @@ class FcmMessagingService {
         message.data['body'] as String? ??
         '';
 
-    debugPrint('FCM foreground: $title - $body');
+    debugPrint('FCM foreground: $title: $body');
 
     if (defaultTargetPlatform != TargetPlatform.android) return;
 

@@ -3,7 +3,7 @@ import 'form_question.dart';
 /// Entrada versionada do pacote default de `form_questions`.
 ///
 /// [seedKey] é a chave de idempotência gravada no Firestore
-/// (`docs/requisitos/formularios-configuraveis.md`).
+/// Pacote seed alinhado a CONTEXT.md "Formulário configurável".
 class DefaultFormQuestion {
   const DefaultFormQuestion({
     required this.seedKey,
@@ -76,7 +76,7 @@ const _chorou = [
 
 /// Pacote default RF0012-RF0015 (+ incidentes de saúde).
 ///
-/// Flags alinhadas a `docs/requisitos/formularios-configuraveis.md`.
+/// Flags alinhadas ao formulário configurável (CONTEXT.md).
 List<DefaultFormQuestion> defaultFormQuestionsPackage() {
   return const [
     // ── RF0012 Atividades ─────────────────────────────────────────────

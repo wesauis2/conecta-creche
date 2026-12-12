@@ -41,7 +41,7 @@ class PresenceRepository {
   /// The Flutter Firestore client only supports transactional reads by
   /// document reference (not by query), so the open check runs inside the
   /// transaction callback as a regular query read immediately before the
-  /// transactional write - this keeps the create atomic and the race
+  /// transactional write: this keeps the create atomic and the race
   /// window effectively nil for this product's staff-scale concurrency
   /// (see `.scratch/registro-presenca/research/dia-civil-firestore.md`).
   Future<String> registerArrival({

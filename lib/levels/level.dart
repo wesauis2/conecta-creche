@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// Nível institucional em `levels/{id}` (agrupamento etário/pedagógico).
-/// Ver CONTEXT.md "Nível" e docs/requisitos/niveis-turmas.md.
+/// Ver CONTEXT.md "Nível".
 class Level {
   const Level({
     required this.id,

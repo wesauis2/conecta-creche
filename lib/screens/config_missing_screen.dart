@@ -20,12 +20,10 @@ class ConfigMissingScreen extends StatelessWidget {
             Text(
               'Execute o wizard local para criar android/app/google-services.json '
               '(obrigatório no Android). lib/firebase_options.dart é opcional nesta '
-              'fase - o app usa a config nativa do arquivo Google Services.',
+              'fase: o app usa a config nativa do arquivo Google Services.',
             ),
             SizedBox(height: 8),
             SelectableText('./sh/firebase-setup.sh'),
-            SizedBox(height: 12),
-            Text('Referência: docs/credentials.md'),
           ],
         ),
       ),

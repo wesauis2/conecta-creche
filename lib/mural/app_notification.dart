@@ -1,7 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-/// Origem do registro de notificação (espelho no mural). Ver
-/// docs/requisitos/mural.md - envio FCM fica fora desta feature.
+/// Origem do registro de notificação (espelho no mural). Envio FCM é outro módulo.
 enum NotificationSourceType {
   muralPost,
   presence,

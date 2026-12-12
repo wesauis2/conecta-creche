@@ -5,7 +5,7 @@
 /// usa HTTP v1 quando há token.
 abstract class FcmSender {
   /// Envia push para um device token. Retorna `true` se o provedor aceitou.
-  /// Não deve lançar por falha de rede/credencial - retorna `false`.
+  /// Não deve lançar por falha de rede/credencial: retorna `false`.
   Future<bool> sendToToken({
     required String token,
     required String title,

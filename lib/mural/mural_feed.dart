@@ -85,7 +85,7 @@ class MuralFeedIncident {
   DateTime get effectiveAt => recordedAt;
 }
 
-/// Merge client-side por efetividade (desc). Ver docs/requisitos/mural.md.
+/// Merge client-side por efetividade (desc). Ver CONTEXT.md "Mural".
 List<MuralFeedItem> mergeMuralFeedItems({
   required List<MuralPost> posts,
   required List<AppNotification> notifications,
@@ -135,7 +135,7 @@ List<MuralFeedItem> mergeMuralFeedItems({
         id: 'presence:${p.recordId}',
         kind: MuralFeedItemKind.presence,
         effectiveAt: p.effectiveAt,
-        title: '${p.childName} - $status',
+        title: '${p.childName}: $status',
         body: body,
         childId: p.childId,
         childName: p.childName,
@@ -149,7 +149,7 @@ List<MuralFeedItem> mergeMuralFeedItems({
         id: 'incident:${i.recordId}:${i.answerId}',
         kind: MuralFeedItemKind.incident,
         effectiveAt: i.effectiveAt,
-        title: '${i.childName} - incidente',
+        title: '${i.childName}: incidente',
         body: '${i.prompt}: ${i.displayValue}',
         childId: i.childId,
         childName: i.childName,

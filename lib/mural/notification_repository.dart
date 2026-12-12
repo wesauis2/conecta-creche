@@ -4,7 +4,7 @@ import 'app_notification.dart';
 
 /// Persistência de `notifications` (feed). Envio FCM: ver
 /// `lib/fcm/notification_dispatch_service.dart` e
-/// docs/requisitos/notificacoes-push.md.
+/// Coleção `notifications` (feed + fila FCM). Ver CONTEXT.md "Mural".
 abstract class NotificationsRepository {
   Future<String> createNotification({
     required String title,
@@ -77,7 +77,7 @@ class NotificationRepository implements NotificationsRepository {
   /// `effectiveAt` (desc). Inclui só as já emitidas ou com
   /// `scheduledAt <= asOf`.
   ///
-  /// Duas queries (próprias + `__broadcast__`) - list-all falha nas rules se
+  /// Duas queries (próprias + `__broadcast__`): list-all falha nas rules se
   /// existir doc de outro `userId`.
   @override
   Future<List<AppNotification>> listForUser(

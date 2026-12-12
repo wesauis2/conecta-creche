@@ -1,14 +1,14 @@
 # Conecta Creche
 
-Canal entre a rotina diária na creche e os pais de crianças de 1 a 5 anos - presença, avisos, relatórios e mais no produto completo.
+Canal entre a rotina diária na creche e os pais de crianças de 1 a 5 anos: presença, avisos, relatórios e mais no produto completo.
 
-Glossário de domínio: [`CONTEXT.md`](CONTEXT.md). Requisitos técnicos por feature (locais): `docs/requisitos/`.
+Glossário de domínio: [`CONTEXT.md`](CONTEXT.md).
 
 ## Credenciais locais
 
-Firebase e Google Sign-In exigem arquivos que **não** são versionados. Onde colocar cada um: [`docs/credentials.md`](docs/credentials.md).
+Firebase e Google Sign-In exigem arquivos que **não** são versionados (`android/app/google-services.json`, keystore de release, etc.).
 
-Para configurar seu projeto Firebase passo a passo (console + `google-services.json` local - **sem** exigir `firebase login` para rodar o app):
+Para configurar seu projeto Firebase passo a passo (console + `google-services.json` local: **sem** exigir `firebase login` para rodar o app):
 
 ```bash
 ./sh/firebase-setup.sh
@@ -16,7 +16,7 @@ Para configurar seu projeto Firebase passo a passo (console + `google-services.j
 
 Publicar regras Firestore na nuvem **sim** exige `firebase login` (ver abaixo).
 
-APK release para instalar no celular: gere o keystore uma vez (`./sh/create-keystore.sh`), cadastre o SHA no Firebase, depois `./sh/make_apk.sh`. Sem isso o Play Protect pode marcar o APK como nocivo - ver [`docs/credentials.md`](docs/credentials.md#assinatura-android-e-play-protect).
+APK release para instalar no celular: gere o keystore uma vez (`./sh/create-keystore.sh`), cadastre o SHA no Firebase, depois `./sh/make_apk.sh`. Sem isso o Play Protect pode marcar o APK como nocivo.
 
 ## Desenvolvimento
 
@@ -37,4 +37,4 @@ firebase login
 firebase deploy --only firestore:rules
 ```
 
-Passo a passo completo, simulador de hierarquia e bootstrap do primeiro admin: [`docs/firestore-rules.md`](docs/firestore-rules.md) e [`docs/credentials.md`](docs/credentials.md).
+O arquivo `firestore.rules` no repositório é a fonte das permissões; no console, edite `user_roles/{uid}` para promover o primeiro admin/gestão.

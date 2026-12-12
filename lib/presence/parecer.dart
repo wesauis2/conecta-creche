@@ -1,7 +1,7 @@
-/// Chorou? - SPEC v1 options, default "não".
+/// Chorou? Opções do parecer v1; padrão "não".
 enum ParecerChorou { nao, umPouco, muito }
 
-/// pt-BR button-group label for [ParecerChorou], see CONTEXT.md "Parecer".
+/// Rótulo pt-BR do grupo de botões para [ParecerChorou]. Ver CONTEXT.md "Parecer".
 extension ParecerChorouLabel on ParecerChorou {
   String get label => switch (this) {
         ParecerChorou.nao => 'Não',
@@ -10,10 +10,10 @@ extension ParecerChorouLabel on ParecerChorou {
       };
 }
 
-/// Comportamento? - SPEC v1 options, default "tranquilo".
+/// Comportamento? Opções do parecer v1; padrão "tranquilo".
 enum ParecerComportamento { tranquilo, agitado, precisouDeAtencao }
 
-/// pt-BR button-group label for [ParecerComportamento].
+/// Rótulo pt-BR do grupo de botões para [ParecerComportamento].
 extension ParecerComportamentoLabel on ParecerComportamento {
   String get label => switch (this) {
         ParecerComportamento.tranquilo => 'Tranquilo',
@@ -22,10 +22,10 @@ extension ParecerComportamentoLabel on ParecerComportamento {
       };
 }
 
-/// Comeu? - SPEC v1 options, default "bem".
+/// Comeu? Opções do parecer v1; padrão "bem".
 enum ParecerComeu { bem, parcial, pouco, nao }
 
-/// pt-BR button-group label for [ParecerComeu].
+/// Rótulo pt-BR do grupo de botões para [ParecerComeu].
 extension ParecerComeuLabel on ParecerComeu {
   String get label => switch (this) {
         ParecerComeu.bem => 'Bem',
@@ -35,10 +35,10 @@ extension ParecerComeuLabel on ParecerComeu {
       };
 }
 
-/// Dormiu? - SPEC v1 options, default "cochilou".
+/// Dormiu? Opções do parecer v1; padrão "cochilou".
 enum ParecerDormiu { sim, cochilou, nao }
 
-/// pt-BR button-group label for [ParecerDormiu].
+/// Rótulo pt-BR do grupo de botões para [ParecerDormiu].
 extension ParecerDormiuLabel on ParecerDormiu {
   String get label => switch (this) {
         ParecerDormiu.sim => 'Sim',
@@ -47,10 +47,10 @@ extension ParecerDormiuLabel on ParecerDormiu {
       };
 }
 
-/// Evacuações? - SPEC v1 options, default "normal".
+/// Evacuações? Opções do parecer v1; padrão "normal".
 enum ParecerEvacuacoes { normal, naoFez, atencao }
 
-/// pt-BR button-group label for [ParecerEvacuacoes].
+/// Rótulo pt-BR do grupo de botões para [ParecerEvacuacoes].
 extension ParecerEvacuacoesLabel on ParecerEvacuacoes {
   String get label => switch (this) {
         ParecerEvacuacoes.normal => 'Normal',
@@ -59,10 +59,10 @@ extension ParecerEvacuacoesLabel on ParecerEvacuacoes {
       };
 }
 
-/// Humor geral? - SPEC v1 options, default "contente".
+/// Humor geral? Opções do parecer v1; padrão "contente".
 enum ParecerHumor { contente, neutro, irritado }
 
-/// pt-BR button-group label for [ParecerHumor].
+/// Rótulo pt-BR do grupo de botões para [ParecerHumor].
 extension ParecerHumorLabel on ParecerHumor {
   String get label => switch (this) {
         ParecerHumor.contente => 'Contente',

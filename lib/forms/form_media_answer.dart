@@ -5,8 +5,7 @@ import 'package:image/image.dart' as img;
 
 import 'form_question.dart';
 
-/// Teto por anexo após compressão (~300 KiB). Ver
-/// `docs/requisitos/formularios-configuraveis.md`.
+/// Teto por anexo após compressão (~300 KiB). Ver CONTEXT.md "Formulário configurável".
 const int kFormMediaMaxBytes = 300 * 1024;
 
 /// Copy pt-BR sobre plano Spark (sem Cloud Storage) e migração futura.
@@ -16,7 +15,7 @@ const String kFormMediaSparkNotice =
 
 /// Copy curta para áudio/vídeo (trechos longos desencorajados no Firestore).
 const String kFormMediaAvDiscourageNotice =
-    'Áudio/vídeo longos não cabem bem no plano free - prefira trecho curto ou texto.';
+    'Áudio/vídeo longos não cabem bem no plano free: prefira trecho curto ou texto.';
 
 /// Valor estruturado de answer para kinds imagem/áudio/vídeo.
 /// Persistido em `value` como mapa (não string solta).

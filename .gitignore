@@ -1,4 +1,4 @@
-# Agent scratch (tickets descartáveis; requisitos em docs/requisitos/)
+# Agent scratch (tickets descartáveis locais)
 .scratch/
 
 # Flutter / Dart build artifacts
@@ -33,5 +33,3 @@ lib/firebase_options_*.dart
 !lib/firebase_options_stub.dart
 
 # Requisitos locais por feature + backlog legado (não versionar)
-docs/requisitos/
-docs/backlog/

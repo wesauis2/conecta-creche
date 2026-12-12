@@ -9,7 +9,7 @@ import '../presence/presence_repository.dart';
 import '../users/user_profile.dart';
 
 /// Fluxo "durante o dia": lista `durante_dia` com campos inline (sem card).
-/// Tudo é tratado como opcional - sem seleção padrão; só grava o que o
+/// Tudo é tratado como opcional: sem seleção padrão; só grava o que o
 /// cuidador tocou. Opcionais do template ficam colapsadas até o tap.
 /// Um único "Registrar" no rodapé persiste os answers respondidos.
 class OccurrenceFormScreen extends StatefulWidget {

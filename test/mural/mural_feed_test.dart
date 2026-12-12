@@ -72,7 +72,7 @@ void main() {
 
       expect(
         merged.map((i) => i.title).toList(),
-        ['Evento', 'Ana - presente', 'Ana - incidente', 'Notif', 'Post antigo'],
+        ['Evento', 'Ana: presente', 'Ana: incidente', 'Notif', 'Post antigo'],
       );
       expect(
         merged.map((i) => i.kind).toList(),
@@ -242,8 +242,8 @@ void main() {
       expect(
         feed.map((i) => i.title).toList(),
         [
-          'Ana - incidente',
-          'Ana - presente',
+          'Ana: incidente',
+          'Ana: presente',
           'Notif resp',
           'Recado',
         ],
