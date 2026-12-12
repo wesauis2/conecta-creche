@@ -169,7 +169,7 @@ flutter run
 | APK release | `./sh/make_apk.sh` (exige keystore) |
 | Conferir Sign-In JSON | `./sh/verify-google-sign-in.sh` |
 | Seed de perguntas (lab) | `./sh/seed-form-questions.sh` (quando aplicável) |
-| Worker FCM (lab) | `./sh/run-fcm-push-worker.sh` |
+| Worker FCM (lab) | ver seção 9 abaixo; implantação completa em [`implantacao.md`](implantacao.md) |
 
 Previews sem Firebase (UI isolada):
 
@@ -182,7 +182,47 @@ Código em inglês; textos de interface e comentários de contrato em pt-BR.
 
 ---
 
-## 7. Papéis úteis no lab
+## 7. Worker FCM no lab (Windows e Linux)
+
+O app só enfileira push (`notifications` com `fcmStatus=pending`). Para ver notificação no aparelho no lab, rode o worker na mesma máquina de desenvolvimento (ou no PC da creche - guia completo na [etapa 9 de implantação](implantacao.md#9-serviço-de-push-worker-fcm-no-pc-da-creche)).
+
+Pré-requisitos locais: `.env` com `FIREBASE_PROJECT_ID`, JSON de service account em `GOOGLE_APPLICATION_CREDENTIALS`, e `gcloud` no PATH (ADC).
+
+```bash
+# Linux / macOS / WSL
+cp .env.example .env   # se ainda não tiver .env
+./sh/run-fcm-push-worker.sh --once --dry-run
+./sh/run-fcm-push-worker.sh          # loop
+./sh/run-fcm-push-worker.sh --once   # uma rodada
+```
+
+```powershell
+# Windows PowerShell
+Copy-Item .env.example .env   # se ainda não tiver .env
+.\sh\run-fcm-push-worker.ps1 -Once -DryRun
+.\sh\run-fcm-push-worker.ps1
+.\sh\run-fcm-push-worker.ps1 -Once
+```
+
+Gerar binário nativo (opcional no lab; obrigatório na pasta estável do PC da creche):
+
+```bash
+# Linux
+mkdir -p build/worker
+dart compile exe tool/fcm_push_worker.dart -o build/worker/fcm_push_worker
+```
+
+```powershell
+# Windows
+New-Item -ItemType Directory -Force -Path build\worker | Out-Null
+dart compile exe tool\fcm_push_worker.dart -o build\worker\fcm_push_worker.exe
+```
+
+Agendamento no PC da creche (Task Scheduler / systemd / cron): só em [`implantacao.md`](implantacao.md) seção 9.
+
+---
+
+## 8. Papéis úteis no lab
 
 | Papel | Como obter | Para quê |
 | --- | --- | --- |
@@ -194,7 +234,7 @@ Primeiro admin: só pelo console (etapa 6 de implantação). Depois, prefira pro
 
 ---
 
-## 8. Checklist do ambiente
+## 9. Checklist do ambiente
 
 - [ ] `flutter doctor` sem erros bloqueantes (Android toolchain ok)
 - [ ] Emulador/device visível (`flutter devices`)
@@ -202,6 +242,7 @@ Primeiro admin: só pelo console (etapa 6 de implantação). Depois, prefira pro
 - [ ] `flutter pub get` ok
 - [ ] Guia de implantação concluído até `admin`
 - [ ] Login Google funciona no app
+- [ ] (Opcional) Worker FCM: `.env` + dry-run ok
 
 ## Problemas comuns
 
@@ -212,3 +253,4 @@ Primeiro admin: só pelo console (etapa 6 de implantação). Depois, prefira pro
 | Sign-In falha só no release | SHA do upload keystore no Firebase |
 | Sign-In falha só no debug | SHA do `debug.keystore` |
 | Analyze/test falham após pull | `flutter pub get`; SDK alinhado ao `pubspec.yaml` |
+| Worker FCM sem token | `gcloud` no PATH; `GOOGLE_APPLICATION_CREDENTIALS`; ver implantação §9 |

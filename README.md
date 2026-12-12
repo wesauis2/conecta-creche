@@ -9,7 +9,7 @@ Glossário de domínio: [`CONTEXT.md`](CONTEXT.md).
 | Guia | Para quem |
 | --- | --- |
 | [`guias/desenvolvimento.md`](guias/desenvolvimento.md) | Preparar ambiente (Windows/Linux) e desenvolver |
-| [`guias/implantacao.md`](guias/implantacao.md) | Firebase, APK de produção, admin e gestor |
+| [`guias/implantacao.md`](guias/implantacao.md) | Firebase, APK, admin/gestor e **worker FCM no PC da creche** |
 | [`guias/instalacao.md`](guias/instalacao.md) | Instalar o APK no celular e pedir liberação |
 
 ## Comandos rápidos
@@ -33,6 +33,13 @@ APK de produção (exige keystore; ver implantação):
 ```bash
 ./sh/create-keystore.sh
 ./sh/make_apk.sh
+```
+
+Worker de push FCM (PC da creche / lab; ver implantação §9):
+
+```bash
+./sh/run-fcm-push-worker.sh --once --dry-run   # Linux
+# Windows: .\sh\run-fcm-push-worker.ps1 -Once -DryRun
 ```
 
 Requisitos: Flutter SDK compatível com `sdk: ^3.12.2` em `pubspec.yaml`.

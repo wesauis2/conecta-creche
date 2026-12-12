@@ -14,6 +14,7 @@ Este arquivo sozinho cobre a implantação do Conecta Creche: conta Google, proj
 | 6. Promover a admin | Papel `admin` no Firestore Console |
 | 7. Conta do gestor | Segundo usuário entra e fica pendente |
 | 8. Elevar a gestor | Admin altera o papel para `gestao` no app |
+| 9. Worker FCM | Push saindo do **PC da creche** (Windows ou Linux), não de um servidor |
 
 Há wizards que guiam o console etapa a etapa:
 
@@ -140,7 +141,7 @@ No console Firebase: app Android -> **Adicionar impressão digital** -> cole SHA
 2. Confirme que a **Cloud Messaging API (V1)** está habilitada (ative se o console pedir).
 3. O mesmo `google-services.json` do app Android basta para FCM no dispositivo.
 4. Plano **Spark** (free) cobre FCM com cotas; não é obrigatório subir para Blaze só por push.
-5. No lab, o app grava notificações no Firestore; o envio HTTP v1 pode ser feito depois com `./sh/run-fcm-push-worker.sh` (fora do caminho mínimo de implantação).
+5. O app só grava docs em `notifications` com `fcmStatus=pending`. Quem envia o push é o **worker local** no PC da creche - configure na [etapa 9](#9-serviço-de-push-worker-fcm-no-pc-da-creche).
 
 ### 3.6 Publicar regras Firestore
 
@@ -247,6 +248,181 @@ O gestor, ao reabrir o app, deixa a tela de espera e passa a operar (usuários, 
 
 ---
 
+## 9. Serviço de push (worker FCM no PC da creche)
+
+No plano Spark não usamos Cloud Functions. O envio FCM HTTP v1 fica a cargo de um **worker Dart** que roda em um **computador da creche** (desktop do usuário da gestão/lab), com internet, e não em um servidor dedicado.
+
+Fluxo:
+
+1. App grava `notifications/{id}` com `fcmStatus=pending`.
+2. O worker consulta pendentes, lê tokens em `fcm_tokens`, chama FCM HTTP v1.
+3. Atualiza o doc para `sent` / `failed` / `skipped`.
+
+Código: `tool/fcm_push_worker.dart`. Wrappers:
+
+| SO | Comando (na raiz do repo) |
+| --- | --- |
+| Linux / macOS / WSL | `./sh/run-fcm-push-worker.sh` |
+| Windows (PowerShell) | `.\sh\run-fcm-push-worker.ps1` |
+
+Opções úteis: `--once` (uma rodada e sai), `--dry-run` (lista sem enviar), `--interval N` (segundos entre polls no loop; default 5).
+
+### 9.1 Conta de serviço e variáveis
+
+1. No [Google Cloud Console](https://console.cloud.google.com/) do **mesmo** projeto Firebase: **IAM e administrador -> Contas de serviço -> Criar conta de serviço**.
+2. Nome sugerido: `fcm-push-worker`.
+3. Papéis mínimos (ou o papel amplo **Firebase Admin** no lab):
+   - acesso de leitura/escrita ao Firestore do projeto,
+   - permissão para enviar mensagens FCM (API Cloud Messaging).
+4. **Chaves -> Adicionar chave -> JSON**. Guarde o arquivo **fora do git**, por exemplo em `secrets/fcm-worker.json` (pasta `secrets/` já é ignorada).
+5. Na raiz do repositório (ou na pasta de implantação do PC da creche), crie `.env` a partir de `.env.example`:
+
+```env
+FIREBASE_PROJECT_ID=seu-projeto-firebase
+GOOGLE_APPLICATION_CREDENTIALS=C:\caminho\absoluto\secrets\fcm-worker.json
+```
+
+No Linux use caminho absoluto POSIX, ex.: `/opt/conecta-creche/secrets/fcm-worker.json`.
+
+6. Instale o [Google Cloud SDK (`gcloud`)](https://cloud.google.com/sdk/docs/install) no **mesmo** PC que vai rodar o worker. O worker obtém o access token via ADC (`gcloud auth application-default print-access-token`), usando o JSON apontado por `GOOGLE_APPLICATION_CREDENTIALS`.
+
+Conferência rápida (lab):
+
+```bash
+# Linux
+export $(grep -v '^#' .env | xargs)
+./sh/run-fcm-push-worker.sh --once --dry-run
+```
+
+```powershell
+# Windows
+.\sh\run-fcm-push-worker.ps1 -Once -DryRun
+```
+
+Sem credencial válida o feed no app continua; o push fica `pending` até o worker conseguir autenticar.
+
+### 9.2 Gerar o binário por plataforma
+
+O PC da creche **não** precisa do Flutter SDK completo se você levar só o executável. Compile na máquina de build (ou no próprio PC) com Dart SDK compatível com o `pubspec.yaml`.
+
+Na raiz do repositório, depois de `flutter pub get` (ou `dart pub get`):
+
+**Linux (x64):**
+
+```bash
+mkdir -p build/worker
+dart compile exe tool/fcm_push_worker.dart -o build/worker/fcm_push_worker
+```
+
+**Windows (x64, no host Windows):**
+
+```powershell
+New-Item -ItemType Directory -Force -Path build\worker | Out-Null
+dart compile exe tool\fcm_push_worker.dart -o build\worker\fcm_push_worker.exe
+```
+
+Leve para o PC da creche, numa pasta estável (ex.: `C:\conecta-creche\worker\` ou `/opt/conecta-creche/worker/`):
+
+- o executável (`fcm_push_worker` / `fcm_push_worker.exe`);
+- o `.env` (ou defina as variáveis no agendador);
+- o JSON da service account (caminho absoluto em `GOOGLE_APPLICATION_CREDENTIALS`);
+- o `gcloud` no PATH (ver 9.1).
+
+O binário é nativo da plataforma: compile no Windows para Windows; no Linux para Linux (cross-compile para Linux a partir de outro SO só com flags `--target-os=linux --target-arch=x64` do Dart recente; Windows exe exige host Windows).
+
+### 9.3 Executar no PC da creche (não é servidor)
+
+Requisitos do computador: ligado e com internet nos horários em que a creche opera; conta de usuário com permissão de logon; pasta do worker acessível só para quem administra o PC.
+
+Dois modos:
+
+| Modo | Quando usar | Como |
+| --- | --- | --- |
+| Loop contínuo | PC fica ligado o dia todo logado | Roda sem `--once`; poll a cada `--interval` |
+| Disparo periódico | Preferível com Agendador / cron | `--once` a cada 1-5 minutos |
+
+Em lab, sem binário, use o wrapper do repo (`run-fcm-push-worker.sh` / `.ps1`) com Dart no PATH.
+
+#### Windows - Agendador de Tarefas
+
+Exemplo com **`--once` a cada 2 minutos** (recomendado):
+
+1. Abra **Agendador de Tarefas** -> **Criar tarefa…** (não o atalho simples).
+2. **Geral:** nome `ConectaCreche-FcmWorker`; marque **Executar com os privilégios mais altos** só se necessário; configure para o usuário que permanece logado na creche; **Executar somente quando o usuário estiver conectado** (evita surpresa em sessão desconectada sem ADC).
+3. **Disparadores -> Novo:** Diariamente (ou ao fazer logon) + **Repetir a cada** `2 minutos` durante `Indefinidamente` (ou o expediente).
+4. **Ações -> Nova -> Iniciar um programa:**
+   - **Programa/script:** `C:\conecta-creche\worker\fcm_push_worker.exe`
+   - **Adicionar argumentos:** `--once`
+   - **Iniciar em:** `C:\conecta-creche\worker`
+5. **Ações** (variáveis de ambiente): o Agendador clássico não edita env com facilidade. Opções estáveis:
+   - coloque um `.cmd`/`.ps1` wrapper na mesma pasta que carrega `.env` e chama o exe; aponte a ação para esse wrapper; ou
+   - defina `FIREBASE_PROJECT_ID` e `GOOGLE_APPLICATION_CREDENTIALS` como variáveis de ambiente **do usuário** do Windows (Configurações -> Sistema -> Sobre -> Configurações avançadas -> Variáveis de ambiente) e reinicie a sessão.
+6. **Condições:** desmarque “Iniciar a tarefa somente se o computador estiver conectado à energia CA” em notebooks, se fizer sentido; marque “Acordar o computador…” só se a creche quiser push fora do horário de tela ligada.
+7. **Configurações:** “Se a tarefa falhar, reiniciar a cada…” conforme a política local; “Não iniciar nova instância” se a anterior ainda estiver rodando.
+
+Wrapper PowerShell de exemplo (`C:\conecta-creche\worker\run-once.ps1`):
+
+```powershell
+$ErrorActionPreference = 'Stop'
+Set-Location $PSScriptRoot
+Get-Content .\.env -ErrorAction SilentlyContinue | ForEach-Object {
+  if ($_ -match '^\s*#' -or $_ -notmatch '=') { return }
+  $k, $v = $_.Split('=', 2)
+  Set-Item -Path "Env:$($k.Trim())" -Value $v.Trim().Trim('"')
+}
+& "$PSScriptRoot\fcm_push_worker.exe" --once
+```
+
+(Ajuste a leitura do `.env` se o arquivo estiver em outro caminho.)
+
+Modo loop ao logon: dispare uma vez **Ao fazer logon** sem `--once` (e sem repetição). Feche a janela de console só se quiser parar o push.
+
+#### Linux - systemd (usuário) ou cron
+
+**systemd --user** (loop contínuo enquanto a sessão do usuário existir):
+
+`~/.config/systemd/user/conecta-fcm-worker.service`:
+
+```ini
+[Unit]
+Description=Conecta Creche FCM push worker
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/conecta-creche/worker
+EnvironmentFile=/opt/conecta-creche/worker/.env
+ExecStart=/opt/conecta-creche/worker/fcm_push_worker --interval 5
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target
+```
+
+```bash
+systemctl --user daemon-reload
+systemctl --user enable --now conecta-fcm-worker.service
+# log: journalctl --user -u conecta-fcm-worker -f
+```
+
+Garanta que o `gcloud` esteja no PATH do serviço (use `Environment=PATH=...` se o unit não herdar o login shell).
+
+**cron** (equivalente ao Agendador com `--once`):
+
+```cron
+*/2 * * * * cd /opt/conecta-creche/worker && set -a && . ./.env && set +a && ./fcm_push_worker --once >>/tmp/fcm-worker.log 2>&1
+```
+
+### 9.4 Operação e segurança
+
+- O JSON da service account é **segredo**: não versionar, não compartilhar por e-mail aberto, restringir ACL da pasta no PC.
+- Sem o worker ligado, mural/incidentes ainda aparecem no feed do app; só o **push** atrasa.
+- Para testar pontualmente: `./sh/send-fcm-notification.sh` (Linux) ou `dart run tool/send_fcm_notification.dart` (qualquer SO com Dart).
+- Atualizar o worker: recompile o binário, substitua o arquivo na pasta do PC, não é preciso reinstalar o app Android.
+
+---
+
 ## Checklist rápido
 
 - [ ] Conta Google da implantação
@@ -258,6 +434,9 @@ O gestor, ao reabrir o app, deixa a tela de espera e passa a operar (usuários, 
 - [ ] Keystore + `./sh/make_apk.sh`
 - [ ] Primeiro login -> `user_roles/{uid}` = `admin` no console
 - [ ] Gestor entrou como convidado -> admin promoveu a `gestao` no app
+- [ ] Service account + `.env` + `gcloud` no PC da creche
+- [ ] Binário do worker gerado e agendado (Task Scheduler / systemd ou cron)
+- [ ] `--once --dry-run` (ou rodada real) processa pendentes
 
 ## Problemas comuns
 
@@ -269,3 +448,6 @@ O gestor, ao reabrir o app, deixa a tela de espera e passa a operar (usuários, 
 | Permissão negada no Firestore | Regras publicadas? Papel em `user_roles` correto? |
 | Tela de espera eterna | Ainda `convidado`; admin/gestão precisa alterar o papel |
 | Instalação recusada após novo APK | Desinstalar build antigo (assinatura diferente) |
+| Push não chega; feed ok | Worker rodando? `FIREBASE_PROJECT_ID`? JSON da SA? `gcloud` no PATH? |
+| Worker: “Sem access token” | `GOOGLE_APPLICATION_CREDENTIALS` absoluto; `gcloud auth application-default print-access-token` |
+| Tarefa Windows não inicia | “Iniciar em” correto; variáveis do usuário; teste o exe no Prompt |
