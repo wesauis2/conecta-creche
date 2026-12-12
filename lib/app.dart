@@ -15,6 +15,8 @@ import 'screens/bootstrap_error_screen.dart';
 import 'screens/config_missing_screen.dart';
 import 'screens/signed_in_screen.dart';
 import 'screens/sign_in_screen.dart';
+import 'theme/app_theme.dart';
+import 'theme/theme_controller.dart';
 import 'users/user_repository.dart';
 
 class ConectaCrecheApp extends StatelessWidget {
@@ -22,6 +24,7 @@ class ConectaCrecheApp extends StatelessWidget {
     super.key,
     required this.authService,
     required this.userRepository,
+    required this.themeController,
     ChildRepository? childRepository,
     PresenceRepository? presenceRepository,
     FormQuestionRepository? formQuestionRepository,
@@ -45,6 +48,7 @@ class ConectaCrecheApp extends StatelessWidget {
 
   final GoogleAuthService authService;
   final UserRepository userRepository;
+  final ThemeController themeController;
   final ChildRepository childRepository;
   final PresenceRepository presenceRepository;
   final FormQuestionRepository formQuestionRepository;
@@ -57,52 +61,77 @@ class ConectaCrecheApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (bootstrapError != null) {
-      return MaterialApp(
-        home: BootstrapErrorScreen(error: bootstrapError!),
-      );
-    }
-
-    return MaterialApp(
-      title: 'Conecta Creche',
-      home: StreamBuilder<User?>(
-        stream: authService.authStateChanges,
-        builder: (context, snapshot) {
-          final user = snapshot.data;
-          if (user == null) {
-            return SignInScreen(authService: authService);
-          }
-          return UserSyncGate(
-            user: user,
-            userRepository: userRepository,
-            child: SignedInScreen(
-              user: user,
-              authService: authService,
-              userRepository: userRepository,
-              childRepository: childRepository,
-              presenceRepository: presenceRepository,
-              formQuestionRepository: formQuestionRepository,
-              levelRepository: levelRepository,
-              classRepository: classRepository,
-              muralRepository: muralRepository,
-              notificationRepository: notificationRepository,
-              muralReadsRepository: muralReadsRepository,
-            ),
+    return ListenableBuilder(
+      listenable: themeController,
+      builder: (context, _) {
+        if (bootstrapError != null) {
+          return MaterialApp(
+            theme: AppTheme.light,
+            darkTheme: AppTheme.dark,
+            themeMode: themeController.mode,
+            home: BootstrapErrorScreen(error: bootstrapError!),
           );
-        },
-      ),
+        }
+
+        return MaterialApp(
+          title: 'Conecta Creche',
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: themeController.mode,
+          home: StreamBuilder<User?>(
+            stream: authService.authStateChanges,
+            builder: (context, snapshot) {
+              final user = snapshot.data;
+              if (user == null) {
+                return SignInScreen(authService: authService);
+              }
+              return UserSyncGate(
+                user: user,
+                userRepository: userRepository,
+                child: SignedInScreen(
+                  user: user,
+                  authService: authService,
+                  userRepository: userRepository,
+                  childRepository: childRepository,
+                  presenceRepository: presenceRepository,
+                  formQuestionRepository: formQuestionRepository,
+                  levelRepository: levelRepository,
+                  classRepository: classRepository,
+                  muralRepository: muralRepository,
+                  notificationRepository: notificationRepository,
+                  muralReadsRepository: muralReadsRepository,
+                  themeController: themeController,
+                ),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 }
 
 class ConfigMissingApp extends StatelessWidget {
-  const ConfigMissingApp({super.key});
+  const ConfigMissingApp({
+    super.key,
+    required this.themeController,
+  });
+
+  final ThemeController themeController;
 
   @override
   Widget build(BuildContext context) {
-    return const MaterialApp(
-      title: 'Conecta Creche',
-      home: ConfigMissingScreen(),
+    return ListenableBuilder(
+      listenable: themeController,
+      builder: (context, _) {
+        return MaterialApp(
+          title: 'Conecta Creche',
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: themeController.mode,
+          home: const ConfigMissingScreen(),
+        );
+      },
     );
   }
 }

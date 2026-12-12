@@ -18,21 +18,26 @@ import 'mural/mural_repository.dart';
 import 'mural/notification_repository.dart';
 import 'presence/child_repository.dart';
 import 'presence/presence_repository.dart';
+import 'theme/theme_controller.dart';
 import 'users/user_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  final themeController = ThemeController();
+  await themeController.load();
+
   final bootstrap = await bootstrapFirebase();
   switch (bootstrap.state) {
     case FirebaseBootstrapState.missingConfig:
-      runApp(const ConfigMissingApp());
+      runApp(ConfigMissingApp(themeController: themeController));
       return;
     case FirebaseBootstrapState.failed:
       runApp(
         ConectaCrecheApp(
           authService: GoogleAuthService(),
           userRepository: UserRepository(),
+          themeController: themeController,
           bootstrapError: bootstrap.error,
         ),
       );
@@ -75,6 +80,7 @@ Future<void> main() async {
         ConectaCrecheApp(
           authService: authService,
           userRepository: userRepository,
+          themeController: themeController,
           childRepository: childRepository,
           presenceRepository: presenceRepository,
           formQuestionRepository: formQuestionRepository,

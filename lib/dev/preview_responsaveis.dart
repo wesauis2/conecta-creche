@@ -12,6 +12,7 @@
 import 'package:flutter/material.dart';
 
 import '../screens/responsaveis_list_screen.dart';
+import '../theme/app_theme.dart';
 
 void main() {
   runApp(const _PreviewApp());
@@ -24,7 +25,9 @@ class _PreviewApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Conecta Creche - Preview Responsáveis',
-      theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.teal),
+      theme: AppTheme.light,
+      darkTheme: AppTheme.dark,
+      themeMode: ThemeMode.system,
       home: const ResponsaveisListScreen(),
     );
   }

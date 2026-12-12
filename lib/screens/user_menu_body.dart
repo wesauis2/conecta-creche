@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../shell/shell_tabs.dart';
+import '../theme/theme_controller.dart';
 import '../users/user_profile.dart';
 
 /// Menu do usuário: identidade + sitemap (tabs + telas auxiliares + sair).
@@ -12,6 +13,7 @@ class UserMenuBody extends StatelessWidget {
     required this.onSelectModule,
     required this.onOpenProfile,
     required this.onSignOut,
+    required this.themeController,
     this.onOpenUsers,
     this.onOpenChildren,
     this.onOpenForms,
@@ -28,6 +30,7 @@ class UserMenuBody extends StatelessWidget {
   final void Function(ShellModule module) onSelectModule;
   final VoidCallback onOpenProfile;
   final VoidCallback onSignOut;
+  final ThemeController themeController;
   final VoidCallback? onOpenUsers;
   final VoidCallback? onOpenChildren;
   final VoidCallback? onOpenForms;
@@ -123,6 +126,18 @@ class UserMenuBody extends StatelessWidget {
           leading: const Icon(Icons.person_outline),
           title: const Text('Perfil'),
           onTap: onOpenProfile,
+        ),
+        ListenableBuilder(
+          listenable: themeController,
+          builder: (context, _) {
+            return ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(themeController.icon),
+              title: Text(themeController.label),
+              subtitle: const Text('Toque para alternar'),
+              onTap: themeController.cycle,
+            );
+          },
         ),
         ListTile(
           contentPadding: EdgeInsets.zero,

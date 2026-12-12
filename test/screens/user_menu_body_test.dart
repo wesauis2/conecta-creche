@@ -1,9 +1,11 @@
 import 'package:conecta_creche/screens/user_menu_body.dart';
 import 'package:conecta_creche/shell/shell_tabs.dart';
+import 'package:conecta_creche/theme/theme_controller.dart';
 import 'package:conecta_creche/users/user_profile.dart';
 import 'package:conecta_creche/users/user_role.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 UserProfile _profile(UserRole role) => UserProfile(
       uid: 'uid-${role.name}',
@@ -13,6 +15,10 @@ UserProfile _profile(UserRole role) => UserProfile(
     );
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   Future<void> pumpMenu(
     WidgetTester tester, {
     required UserRole role,
@@ -24,6 +30,7 @@ void main() {
     VoidCallback? onOpenClasses,
     VoidCallback? onOpenProfile,
     VoidCallback? onSignOut,
+    ThemeController? themeController,
   }) async {
     final profile = _profile(role);
     await tester.pumpWidget(
@@ -47,6 +54,7 @@ void main() {
             onOpenClasses: onOpenClasses ??
                 (role.canManageLevelsAndClasses ? () {} : null),
             onOpenProfile: onOpenProfile ?? () {},
+            themeController: themeController ?? ThemeController(),
             onSignOut: onSignOut ?? () {},
           ),
         ),
@@ -113,5 +121,16 @@ void main() {
 
     await tester.tap(find.text('Mural'));
     expect(selected, ShellModule.mural);
+  });
+
+  testWidgets('alterna tema ao tocar no item de tema', (tester) async {
+    final theme = ThemeController();
+    await pumpMenu(tester, role: UserRole.cuidador, themeController: theme);
+
+    expect(find.text('Tema do sistema'), findsOneWidget);
+    await tester.tap(find.text('Tema do sistema'));
+    await tester.pumpAndSettle();
+    expect(theme.mode, ThemeMode.light);
+    expect(find.text('Tema claro'), findsOneWidget);
   });
 }

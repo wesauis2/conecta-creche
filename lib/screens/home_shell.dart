@@ -11,6 +11,7 @@ import '../mural/notification_repository.dart';
 import '../presence/child_repository.dart';
 import '../presence/presence_repository.dart';
 import '../shell/shell_tabs.dart';
+import '../theme/theme_controller.dart';
 import '../users/user_profile.dart';
 import '../users/user_repository.dart';
 import '../users/user_role.dart';
@@ -44,6 +45,7 @@ class HomeShell extends StatelessWidget {
     required this.muralRepository,
     required this.notificationRepository,
     required this.muralReadsRepository,
+    required this.themeController,
   });
 
   final UserProfile profile;
@@ -57,6 +59,7 @@ class HomeShell extends StatelessWidget {
   final MuralPostsRepository muralRepository;
   final NotificationsRepository notificationRepository;
   final MuralReadsRepository muralReadsRepository;
+  final ThemeController themeController;
 
   void _openProfile(BuildContext context) {
     Navigator.of(context).push(
@@ -200,6 +203,7 @@ class HomeShell extends StatelessWidget {
                 ? () => _openClasses(context)
                 : null,
             onOpenProfile: () => _openProfile(context),
+            themeController: themeController,
             onSignOut: authService.signOut,
           ),
         );

@@ -10,6 +10,7 @@ import '../mural/mural_repository.dart';
 import '../mural/notification_repository.dart';
 import '../presence/child_repository.dart';
 import '../presence/presence_repository.dart';
+import '../theme/theme_controller.dart';
 import '../users/user_profile.dart';
 import '../users/user_repository.dart';
 import 'home_shell.dart';
@@ -29,6 +30,7 @@ class SignedInScreen extends StatelessWidget {
     required this.muralRepository,
     required this.notificationRepository,
     required this.muralReadsRepository,
+    required this.themeController,
   });
 
   final User user;
@@ -42,6 +44,7 @@ class SignedInScreen extends StatelessWidget {
   final MuralPostsRepository muralRepository;
   final NotificationsRepository notificationRepository;
   final MuralReadsRepository muralReadsRepository;
+  final ThemeController themeController;
 
   @override
   Widget build(BuildContext context) {
@@ -85,6 +88,7 @@ class SignedInScreen extends StatelessWidget {
           muralRepository: muralRepository,
           notificationRepository: notificationRepository,
           muralReadsRepository: muralReadsRepository,
+          themeController: themeController,
         );
       },
     );

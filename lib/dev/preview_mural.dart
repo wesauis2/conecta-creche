@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import '../mural/mural_post.dart';
 import '../mural/mural_repository.dart';
 import '../screens/mural_screen.dart';
+import '../theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -43,7 +44,9 @@ class _PreviewApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Conecta Creche - Preview Mural',
-      theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.teal),
+      theme: AppTheme.light,
+      darkTheme: AppTheme.dark,
+      themeMode: ThemeMode.system,
       home: _PreviewHome(repository: repository),
     );
   }
