@@ -26,8 +26,7 @@ flutter pub get
 
 build_apk() {
   # Sem --obfuscate: menos atrito com análise do Play Protect em sideload de lab.
-  flutter build apk --release \
-    --split-per-abi
+  flutter build apk --release 
 }
 
 if build_apk; then
