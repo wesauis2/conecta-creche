@@ -7,6 +7,8 @@ import '../presence/child_repository.dart';
 import '../presence/presence_answer.dart';
 import '../presence/presence_clock.dart';
 import '../presence/presence_repository.dart';
+import '../users/user_repository.dart';
+import '../util/pt_br_datetime.dart';
 import 'incidente_detail_screen.dart';
 
 /// Visão global de incidentes (gestão+): lista filtrável e detalhe ao tocar.
@@ -16,11 +18,13 @@ class IncidentesScreen extends StatefulWidget {
     super.key,
     required this.presenceRepository,
     required this.childRepository,
+    this.userRepository,
     String? initialDayKey,
   }) : initialDayKey = initialDayKey ?? PresenceClock.todayDayKey();
 
   final PresenceRepository presenceRepository;
   final ChildRepository childRepository;
+  final UserRepository? userRepository;
 
   /// Dia civil inicial do filtro (default = hoje SP). `null` no state interno
   /// significa "todos os dias"; o construtor só escolhe o default inicial.
@@ -154,6 +158,7 @@ class _IncidentesScreenState extends State<IncidentesScreen> {
           incident: incident,
           childName: _childName(incident.childId),
           presenceRepository: widget.presenceRepository,
+          userRepository: widget.userRepository,
         ),
       ),
     );
@@ -210,7 +215,9 @@ class _IncidentesScreenState extends State<IncidentesScreen> {
                     onPressed: _pickDay,
                     icon: const Icon(Icons.calendar_today_outlined, size: 18),
                     label: Text(
-                      _dayKey == null ? 'Todos os dias' : _dayKey!,
+                      _dayKey == null
+                          ? 'Todos os dias'
+                          : PtBrDateTime.dayKey(_dayKey!),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -338,11 +345,12 @@ class _IncidentesScreenState extends State<IncidentesScreen> {
         final answer = incident.answer;
         final when = answer.recordedAt ?? answer.createdAt;
         final subtitle = [
-          incident.dayKey,
-          if (when != null) _formatTime(when),
+          PtBrDateTime.dayKey(incident.dayKey),
+          if (when != null)
+            PtBrDateTime.dateTime(PresenceClock.asSaoPaulo(when)),
           answer.recordedPhase.label,
-          answer.displayValue,
-        ].where((s) => s.isNotEmpty).join(' · ');
+          if (answer.displayValue.isNotEmpty) answer.displayValue,
+        ].join(' · ');
 
         final media = FormMediaAnswer.tryParse(answer.value);
         return ListTile(
@@ -368,12 +376,5 @@ class _IncidentesScreenState extends State<IncidentesScreen> {
         );
       },
     );
-  }
-
-  static String _formatTime(DateTime when) {
-    final local = when.toLocal();
-    final h = local.hour.toString().padLeft(2, '0');
-    final m = local.minute.toString().padLeft(2, '0');
-    return '$h:$m';
   }
 }

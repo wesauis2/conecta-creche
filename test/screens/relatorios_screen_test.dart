@@ -127,7 +127,8 @@ void main() {
     expect(recordFinder, findsOneWidget);
     expect(find.text('Incidentes'), findsWidgets);
     expect(find.textContaining('Temperatura elevada?'), findsWidgets);
-    expect(find.textContaining('Sim'), findsWidgets);
+    // Resumo na lista - resposta completa só no detalhe.
+    expect(find.text('Sim'), findsNothing);
 
     final verEstadiaDia = find.byKey(ValueKey('relatorio-ver-estadia-2026-11-02'));
     await tester.ensureVisible(verEstadiaDia);

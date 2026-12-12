@@ -172,6 +172,7 @@ class HomeShell extends StatelessWidget {
         return IncidentesScreen(
           presenceRepository: presenceRepository,
           childRepository: childRepository,
+          userRepository: userRepository,
         );
       case ShellModule.relatorios:
         return RelatoriosScreen(

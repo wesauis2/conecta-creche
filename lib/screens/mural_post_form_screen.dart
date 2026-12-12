@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../mural/mural_post.dart';
 import '../mural/mural_repository.dart';
+import '../util/pt_br_datetime.dart';
 
 /// Formulário de criar/editar publicação do mural (gestão+).
 class MuralPostFormScreen extends StatefulWidget {
@@ -282,18 +283,7 @@ class _MuralPostFormScreenState extends State<MuralPostFormScreen> {
   }
 }
 
-String formatMuralDateTime(DateTime value) {
-  final local = value.toLocal();
-  final d = local.day.toString().padLeft(2, '0');
-  final m = local.month.toString().padLeft(2, '0');
-  final h = local.hour.toString().padLeft(2, '0');
-  final min = local.minute.toString().padLeft(2, '0');
-  return '$d/$m/${local.year} $h:$min';
-}
+String formatMuralDateTime(DateTime value) =>
+    PtBrDateTime.dateTime(value.toLocal());
 
-String formatMuralDate(DateTime value) {
-  final local = value.toLocal();
-  final d = local.day.toString().padLeft(2, '0');
-  final m = local.month.toString().padLeft(2, '0');
-  return '$d/$m/${local.year}';
-}
+String formatMuralDate(DateTime value) => PtBrDateTime.date(value.toLocal());

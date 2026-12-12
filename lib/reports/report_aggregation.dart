@@ -1,6 +1,7 @@
 import '../presence/presence_answer.dart';
 import '../presence/presence_clock.dart';
 import '../presence/presence_record.dart';
+import '../util/pt_br_datetime.dart';
 
 /// Estado operacional da criança em um dia civil.
 enum ChildDayPresenceStatus {
@@ -173,13 +174,8 @@ double? medianMinutesOfDay(List<int> minutes) {
 /// Minutos desde meia-noite do instante local (usa campos wall-clock).
 int minutesOfDay(DateTime when) => when.hour * 60 + when.minute;
 
-/// Formata minutos desde meia-noite como `HH:mm`.
-String formatMinutesOfDay(num minutes) {
-  final total = minutes.round().clamp(0, 24 * 60 - 1);
-  final h = (total ~/ 60).toString().padLeft(2, '0');
-  final m = (total % 60).toString().padLeft(2, '0');
-  return '$h:$m';
-}
+/// Formata minutos desde meia-noite como `hh:mm` (pt-BR).
+String formatMinutesOfDay(num minutes) => PtBrDateTime.timeFromMinutes(minutes);
 
 /// Mediana de chegada/saída no período + outliers (|desvio| ≥ limiar).
 RoutinePeriodStats routineStatsForPeriod({

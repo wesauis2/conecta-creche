@@ -1,10 +1,88 @@
 import 'package:conecta_creche/theme/app_colors.dart';
+import 'package:conecta_creche/theme/app_theme.dart';
 import 'package:conecta_creche/theme/contrast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('Contrast WCAG AA', () {
+  group('ColorScheme.fromSeed pairs', () {
+    test('pares on* do scheme atingem AA no claro e no escuro', () {
+      for (final theme in [AppTheme.light, AppTheme.dark]) {
+        final s = theme.colorScheme;
+        final pairs = <(String, Color, Color)>[
+          ('primary', s.onPrimary, s.primary),
+          ('secondary', s.onSecondary, s.secondary),
+          ('tertiary', s.onTertiary, s.tertiary),
+          ('error', s.onError, s.error),
+          ('primaryContainer', s.onPrimaryContainer, s.primaryContainer),
+          ('secondaryContainer', s.onSecondaryContainer, s.secondaryContainer),
+          ('errorContainer', s.onErrorContainer, s.errorContainer),
+          ('surface', s.onSurface, s.surface),
+        ];
+        for (final (name, fg, bg) in pairs) {
+          expect(
+            Contrast.meetsAaNormal(fg, bg),
+            isTrue,
+            reason: '${theme.brightness} $name '
+                'fg=${fg.toARGB32().toRadixString(16)} '
+                'bg=${bg.toARGB32().toRadixString(16)} '
+                'ratio=${Contrast.ratio(fg, bg).toStringAsFixed(2)}',
+          );
+        }
+      }
+    });
+
+    test('error no surface atinge AA (contagem de incidente no calendário)',
+        () {
+      for (final theme in [AppTheme.light, AppTheme.dark]) {
+        final s = theme.colorScheme;
+        expect(
+          Contrast.meetsAaNormal(s.error, s.surface),
+          isTrue,
+          reason: '${theme.brightness} error on surface '
+              'ratio=${Contrast.ratio(s.error, s.surface).toStringAsFixed(2)}',
+        );
+        expect(
+          Contrast.meetsAaNormal(s.tertiary, s.surface),
+          isTrue,
+          reason: '${theme.brightness} tertiary on surface '
+              'ratio=${Contrast.ratio(s.tertiary, s.surface).toStringAsFixed(2)}',
+        );
+      }
+    });
+
+    testWidgets('FilterChip selecionado usa onSecondaryContainer no fill',
+        (tester) async {
+      for (final theme in [AppTheme.light, AppTheme.dark]) {
+        final scheme = theme.colorScheme;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            home: Scaffold(
+              body: FilterChip(
+                label: const Text('Presentes'),
+                selected: true,
+                onSelected: (_) {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final color = DefaultTextStyle.of(
+          tester.element(find.text('Presentes')),
+        ).style.color;
+        expect(color, isNotNull);
+        expect(
+          Contrast.meetsAaNormal(color!, scheme.secondaryContainer),
+          isTrue,
+          reason: '${theme.brightness} FilterChip',
+        );
+      }
+    });
+  });
+
+  group('Contrast helpers (AppColors)', () {
     test('texto de marca no creme atinge 4.5:1', () {
       expect(
         Contrast.meetsAaNormal(AppColors.primaryText, AppColors.cream),
@@ -48,21 +126,6 @@ void main() {
         expect(on, AppColors.cream, reason: 'fill $fill');
         expect(Contrast.meetsAaNormal(on, fill), isTrue);
       }
-    });
-
-    test('pastel da marca no fundo escuro atinge 4.5:1', () {
-      expect(
-        Contrast.meetsAaNormal(AppColors.primary, AppColors.darkSurface),
-        isTrue,
-      );
-      expect(
-        Contrast.meetsAaNormal(AppColors.lightBlue, AppColors.darkSurface),
-        isTrue,
-      );
-      expect(
-        Contrast.meetsAaNormal(AppColors.cream, AppColors.darkSurface),
-        isTrue,
-      );
     });
   });
 }

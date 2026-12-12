@@ -31,6 +31,15 @@ class PresenceClock {
     return _location;
   }
 
+  /// Instant em wall-clock de São Paulo (exibir `hh:mm` alinhado ao dayKey).
+  static tz.TZDateTime asSaoPaulo(DateTime when) {
+    final location = saoPauloLocation;
+    if (when is tz.TZDateTime && when.location == location) {
+      return when;
+    }
+    return tz.TZDateTime.from(when, location);
+  }
+
   /// The current instant, expressed in São Paulo civil time.
   static tz.TZDateTime now() => tz.TZDateTime.now(saoPauloLocation);
 

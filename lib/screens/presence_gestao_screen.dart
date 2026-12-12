@@ -4,19 +4,40 @@ import 'package:timezone/timezone.dart' as tz;
 import '../forms/form_question_repository.dart';
 import '../presence/child.dart';
 import '../presence/child_repository.dart';
-import '../presence/parecer.dart';
 import '../presence/presence_clock.dart';
 import '../presence/presence_record.dart';
 import '../presence/presence_repository.dart';
 import '../users/user_profile.dart';
 import '../users/user_repository.dart';
-import 'children_screen.dart';
-import 'parecer_form_screen.dart';
-import 'presence_day_screen.dart';
+import '../util/pt_br_datetime.dart';
+import 'presence_arrival_screen.dart';
+import 'presence_stay_view_screen.dart';
 
 enum _GestaoView { semana, mes }
 
 enum _GestaoFilter { presentes, sairam }
+
+/// Contagem do dia no calendário + sinais de atenção.
+///
+/// Número = crianças com registro no dia. Cor: vermelho se houve incidente;
+/// laranja se há entrada sem saída; neutro caso contrário.
+class _DayStats {
+  const _DayStats({
+    required this.childCount,
+    required this.hasOpen,
+    required this.hasIncident,
+  });
+
+  static const empty = _DayStats(
+    childCount: 0,
+    hasOpen: false,
+    hasIncident: false,
+  );
+
+  final int childCount;
+  final bool hasOpen;
+  final bool hasIncident;
+}
 
 const List<String> _dowLabels = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const List<String> _monthAbbrevs = [
@@ -28,39 +49,12 @@ const List<String> _monthNames = [
   'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
 ];
 
-/// Open/closed record counts for a single civil day, used for the calendar
-/// cell stats.
-class _DayStats {
-  const _DayStats({required this.open, required this.closed});
-
-  static const empty = _DayStats(open: 0, closed: 0);
-
-  final int open;
-  final int closed;
-
-  factory _DayStats.fromRecords(List<PresenceRecord> records) {
-    var open = 0;
-    var closed = 0;
-    for (final record in records) {
-      if (record.isOpen) {
-        open++;
-      } else {
-        closed++;
-      }
-    }
-    return _DayStats(open: open, closed: closed);
-  }
-}
-
-/// Gestão/admin's aggregate presença home: semana/mês (Dom->Sáb), gesture
-/// navigation without textual hints, and the selected day's list embedded
-/// below (multi-chip Presentes/Saíram, aviso de abertos). See CONTEXT.md
-/// "Visão da gestão" / "Calendário da gestão" and
-/// `.scratch/registro-presenca/prototypes/gestao-agregado.html`.
+/// Gestão/admin's aggregate presença home: semana/mês (Dom->Sáb), calendário
+/// compacto, lista do dia com filtros Presentes/Saíram (nenhum = ambos),
+/// FAB de crianças (só chegada) e tap abre a timeline da estadia.
 ///
-/// "Registrar" opens [PresenceDayScreen] for the selected day so gestão/
-/// admin can operate chegada, ocorrências e saída like cuidador (Cuidador+),
-/// without replacing this aggregate home.
+/// Ver CONTEXT.md "Visão da gestão" / "Calendário da gestão" /
+/// "Filtro de presença (gestão, detalhe do dia)".
 class PresenceGestaoScreen extends StatefulWidget {
   PresenceGestaoScreen({
     super.key,
@@ -77,12 +71,11 @@ class PresenceGestaoScreen extends StatefulWidget {
   final ChildRepository childRepository;
   final PresenceRepository presenceRepository;
 
-  /// Enables ocorrências/saída com formulário when opening the day screen.
+  /// Enables saída com formulário na timeline operacional.
   final FormQuestionRepository? formQuestionRepository;
   final UserRepository? userRepository;
 
-  /// Extra actions rendered before "Registrar"/"Crianças" (e.g. shortcuts to
-  /// the user's profile) when this screen owns the app's only app bar.
+  /// Extra actions before the Semana|Mês control (e.g. profile shortcut).
   final List<Widget> appBarLeadingActions;
 
   /// Overridable for tests; defaults to "now" in São Paulo civil time.
@@ -127,6 +120,39 @@ class _PresenceGestaoScreenState extends State<PresenceGestaoScreen> {
     _reloadStats();
   }
 
+  Future<_DayStats> _statsForDay(String dayKey) async {
+    final records =
+        await widget.presenceRepository.listByDayKey(dayKey: dayKey);
+    if (records.isEmpty) {
+      return _DayStats.empty;
+    }
+    final childIds = {for (final record in records) record.childId};
+    final hasOpen = records.any((record) => record.isOpen);
+    final incidents =
+        await widget.presenceRepository.listIncidents(dayKey: dayKey);
+    return _DayStats(
+      childCount: childIds.length,
+      hasOpen: hasOpen,
+      hasIncident: incidents.isNotEmpty,
+    );
+  }
+
+  Future<void> _reloadStats() async {
+    final days = _view == _GestaoView.semana
+        ? _weekDays(_anchor)
+        : _monthCells(_anchor).whereType<tz.TZDateTime>().toList();
+
+    final entries = await Future.wait(days.map((day) async {
+      final key = PresenceClock.dayKeyFor(day);
+      return MapEntry(key, await _statsForDay(key));
+    }));
+
+    if (!mounted) {
+      return;
+    }
+    setState(() => _stats = Map.fromEntries(entries));
+  }
+
   List<tz.TZDateTime> _weekDays(tz.TZDateTime anchor) {
     // DateTime.weekday: Mon=1..Sun=7; `% 7` maps Sun to 0 so the week always
     // starts on domingo. See CONTEXT.md "Calendário da gestão".
@@ -155,23 +181,6 @@ class _PresenceGestaoScreenState extends State<PresenceGestaoScreen> {
     return rows;
   }
 
-  Future<void> _reloadStats() async {
-    final days = _view == _GestaoView.semana
-        ? _weekDays(_anchor)
-        : _monthCells(_anchor).whereType<tz.TZDateTime>().toList();
-
-    final entries = await Future.wait(days.map((day) async {
-      final key = PresenceClock.dayKeyFor(day);
-      final records = await widget.presenceRepository.listByDayKey(dayKey: key);
-      return MapEntry(key, _DayStats.fromRecords(records));
-    }));
-
-    if (!mounted) {
-      return;
-    }
-    setState(() => _stats = Map.fromEntries(entries));
-  }
-
   void _shiftPeriod(int delta) {
     setState(() {
       _anchor = _view == _GestaoView.semana
@@ -185,25 +194,31 @@ class _PresenceGestaoScreenState extends State<PresenceGestaoScreen> {
     if (view == _view) {
       return;
     }
-    setState(() => _view = view);
-    _reloadStats();
-  }
-
-  /// "↑ no mês aprofunda para semana": switches to the week that contains
-  /// the currently selected day, without any textual hint in the UI.
-  void _deepenToWeek() {
-    if (_view != _GestaoView.mes) {
-      return;
-    }
     setState(() {
-      _view = _GestaoView.semana;
-      _anchor = _parseDayKey(_selectedDayKey);
+      _view = view;
+      if (view == _GestaoView.semana) {
+        _anchor = _parseDayKey(_selectedDayKey);
+      } else {
+        final selected = _parseDayKey(_selectedDayKey);
+        _anchor = _spDate(selected.year, selected.month, 1);
+      }
     });
     _reloadStats();
   }
 
+  /// Selecting a day in month view focuses that week (Dom->Sáb).
   void _selectDay(tz.TZDateTime day) {
-    setState(() => _selectedDayKey = PresenceClock.dayKeyFor(day));
+    final deepen = _view == _GestaoView.mes;
+    setState(() {
+      _selectedDayKey = PresenceClock.dayKeyFor(day);
+      if (deepen) {
+        _view = _GestaoView.semana;
+        _anchor = day;
+      }
+    });
+    if (deepen) {
+      _reloadStats();
+    }
   }
 
   bool _matchesFilter(PresenceRecord record) {
@@ -252,141 +267,44 @@ class _PresenceGestaoScreenState extends State<PresenceGestaoScreen> {
     return '${_monthNames[_anchor.month - 1]} ${_anchor.year}';
   }
 
-  void _openChildren() {
-    Navigator.of(context).push(
+  Future<void> _openArrival() async {
+    await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (context) => ChildrenScreen(
-          profile: widget.profile,
-          childRepository: widget.childRepository,
-          userRepository: widget.userRepository,
-        ),
-      ),
-    );
-  }
-
-  void _openDayOperation() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (context) => PresenceDayScreen(
+        builder: (context) => PresenceArrivalScreen(
           profile: widget.profile,
           childRepository: widget.childRepository,
           presenceRepository: widget.presenceRepository,
-          formQuestionRepository: widget.formQuestionRepository,
-          userRepository: widget.userRepository,
           dayKey: _selectedDayKey,
         ),
       ),
     );
+    if (mounted) {
+      await _reloadStats();
+    }
   }
 
-  Future<bool> _confirm({
-    required String title,
-    required String body,
-    required String okLabel,
-  }) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(title),
-        content: Text(body),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(okLabel),
-          ),
-        ],
-      ),
-    );
-    return confirmed ?? false;
-  }
-
-  Future<void> _onRowTap(Child? child, PresenceRecord record) {
+  Future<void> _onRowTap(Child? child, PresenceRecord record) async {
     if (child == null) {
-      return Future<void>.value();
-    }
-    return record.isOpen
-        ? _confirmDeparture(child, record)
-        : _confirmEditParecer(child, record);
-  }
-
-  Future<void> _confirmDeparture(Child child, PresenceRecord open) async {
-    final confirmed = await _confirm(
-      title: 'Registrar saída?',
-      body: 'Confirma a saída de ${child.name} agora? '
-          'Em seguida você preenche o parecer.',
-      okLabel: 'Registrar saída',
-    );
-    if (!confirmed || !mounted) {
       return;
     }
-
-    final parecer = await Navigator.of(context).push<Parecer>(
+    await Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (context) => ParecerFormScreen(
-          title: 'Saída · ${child.name}',
-          confirmLabel: 'Confirmar saída',
+        builder: (context) => PresenceStayViewScreen(
+          childId: child.id,
+          childName: child.name,
+          dayKey: _selectedDayKey,
+          presenceRepository: widget.presenceRepository,
+          focusRecordId: record.id,
+          allowActions: true,
+          profile: widget.profile,
+          formQuestionRepository: widget.formQuestionRepository,
+          userRepository: widget.userRepository,
+          showRegisteredBy: widget.profile.role.canOperatePresence,
         ),
       ),
     );
-    if (parecer == null || !mounted) {
-      return;
-    }
-
-    try {
-      await widget.presenceRepository.registerDeparture(
-        recordId: open.id,
-        departedAt: PresenceClock.now(),
-        parecer: parecer,
-        updatedBy: widget.profile.uid,
-      );
-    } on Object catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Não foi possível registrar a saída: $error')),
-        );
-      }
-    }
-  }
-
-  Future<void> _confirmEditParecer(Child child, PresenceRecord record) async {
-    final confirmed = await _confirm(
-      title: 'Parecer',
-      body: 'Abrir o parecer de ${child.name} para correção?',
-      okLabel: 'Abrir parecer',
-    );
-    if (!confirmed || !mounted) {
-      return;
-    }
-
-    final parecer = await Navigator.of(context).push<Parecer>(
-      MaterialPageRoute(
-        builder: (context) => ParecerFormScreen(
-          title: 'Parecer · ${child.name}',
-          confirmLabel: 'Salvar parecer',
-          initialParecer: record.parecer,
-        ),
-      ),
-    );
-    if (parecer == null || !mounted) {
-      return;
-    }
-
-    try {
-      await widget.presenceRepository.updateParecer(
-        recordId: record.id,
-        parecer: parecer,
-        updatedBy: widget.profile.uid,
-      );
-    } on Object catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Não foi possível salvar o parecer: $error')),
-        );
-      }
+    if (mounted) {
+      await _reloadStats();
     }
   }
 
@@ -397,34 +315,39 @@ class _PresenceGestaoScreenState extends State<PresenceGestaoScreen> {
         title: const Text('Presença'),
         actions: [
           ...widget.appBarLeadingActions,
-          TextButton(
-            key: const ValueKey('gestao-registrar'),
-            onPressed: _openDayOperation,
-            child: const Text('Registrar'),
-          ),
-          if (widget.profile.role.canInactivateChild)
-            IconButton(
-              onPressed: _openChildren,
-              tooltip: 'Crianças',
-              icon: const Icon(Icons.groups_outlined),
-            ),
-        ],
-      ),
-      body: Column(
-        children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            padding: const EdgeInsets.only(right: 8),
             child: SegmentedButton<_GestaoView>(
+              style: const ButtonStyle(
+                visualDensity: VisualDensity.compact,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
               segments: const [
-                ButtonSegment(value: _GestaoView.semana, label: Text('Semana')),
-                ButtonSegment(value: _GestaoView.mes, label: Text('Mês')),
+                ButtonSegment(
+                  value: _GestaoView.semana,
+                  label: Text('Semana'),
+                ),
+                ButtonSegment(
+                  value: _GestaoView.mes,
+                  label: Text('Mês'),
+                ),
               ],
               selected: {_view},
               onSelectionChanged: (selection) => _setView(selection.first),
             ),
           ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton(
+        key: const ValueKey('gestao-fab-criancas'),
+        tooltip: 'Crianças',
+        onPressed: _openArrival,
+        child: const Icon(Icons.groups_outlined),
+      ),
+      body: Column(
+        children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 0),
             child: Row(
               children: [
                 IconButton(
@@ -458,22 +381,12 @@ class _PresenceGestaoScreenState extends State<PresenceGestaoScreen> {
                 _shiftPeriod(-1);
               }
             },
-            onVerticalDragEnd: (details) {
-              final velocity = details.primaryVelocity ?? 0;
-              if (velocity < -200) {
-                _deepenToWeek();
-              }
-            },
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
               child: _view == _GestaoView.semana
                   ? _buildWeekGrid()
                   : _buildMonthGrid(),
             ),
-          ),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
-            child: Divider(height: 1),
           ),
           Expanded(child: _buildDayDetail()),
         ],
@@ -491,6 +404,7 @@ class _PresenceGestaoScreenState extends State<PresenceGestaoScreen> {
                   label,
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontSize: 11,
                       ),
                 ),
               ),
@@ -506,9 +420,9 @@ class _PresenceGestaoScreenState extends State<PresenceGestaoScreen> {
       key: const ValueKey('gestao-week-grid'),
       children: [
         _dowHeader(),
-        const SizedBox(height: 4),
+        const SizedBox(height: 2),
         SizedBox(
-          height: 68,
+          height: 44,
           child: Row(
             children: days.map((day) {
               final key = PresenceClock.dayKeyFor(day);
@@ -518,10 +432,8 @@ class _PresenceGestaoScreenState extends State<PresenceGestaoScreen> {
                   child: _DayCell(
                     key: ValueKey('gestao-day-$key'),
                     day: day,
-                    dayKey: key,
                     stats: _stats[key],
                     selected: key == _selectedDayKey,
-                    compact: false,
                     onTap: () => _selectDay(day),
                   ),
                 ),
@@ -539,10 +451,10 @@ class _PresenceGestaoScreenState extends State<PresenceGestaoScreen> {
       key: const ValueKey('gestao-month-grid'),
       children: [
         _dowHeader(),
-        const SizedBox(height: 4),
+        const SizedBox(height: 2),
         for (final row in rows)
           SizedBox(
-            height: 42,
+            height: 38,
             child: Row(
               children: row.map((day) {
                 if (day == null) {
@@ -551,14 +463,12 @@ class _PresenceGestaoScreenState extends State<PresenceGestaoScreen> {
                 final key = PresenceClock.dayKeyFor(day);
                 return Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.all(1.5),
+                    padding: const EdgeInsets.all(1),
                     child: _DayCell(
                       key: ValueKey('gestao-day-$key'),
                       day: day,
-                      dayKey: key,
                       stats: _stats[key],
                       selected: key == _selectedDayKey,
-                      compact: true,
                       onTap: () => _selectDay(day),
                     ),
                   ),
@@ -598,7 +508,7 @@ class _PresenceGestaoScreenState extends State<PresenceGestaoScreen> {
               children: [
                 if (openCount > 0)
                   Container(
-                    margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                    margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
                     padding:
                         const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                     decoration: BoxDecoration(
@@ -644,14 +554,16 @@ class _PresenceGestaoScreenState extends State<PresenceGestaoScreen> {
                               child: Text(_filteredEmptyMessage()),
                             )
                           : ListView.separated(
-                              padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
+                              padding: const EdgeInsets.fromLTRB(12, 4, 12, 88),
                               itemCount: filtered.length,
-                              separatorBuilder: (_, _) => const SizedBox(height: 8),
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: 8),
                               itemBuilder: (context, index) {
                                 final record = filtered[index];
                                 final child = childrenById[record.childId];
                                 return _GestaoRowTile(
-                                  childName: child?.name ?? '(criança removida)',
+                                  childName:
+                                      child?.name ?? '(criança removida)',
                                   record: record,
                                   onTap: () => _onRowTap(child, record),
                                 );
@@ -682,67 +594,78 @@ class _DayCell extends StatelessWidget {
   const _DayCell({
     super.key,
     required this.day,
-    required this.dayKey,
     required this.stats,
     required this.selected,
-    required this.compact,
     required this.onTap,
   });
 
   final tz.TZDateTime day;
-  final String dayKey;
   final _DayStats? stats;
   final bool selected;
-  final bool compact;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final s = stats ?? _DayStats.empty;
-    final hasOpen = s.open > 0;
-    final statText = hasOpen
-        ? '${s.open} ab.'
-        : (s.closed > 0 ? '${s.closed}' : '');
+    final countText = s.childCount > 0 ? '${s.childCount}' : '';
+    // Cores do ColorScheme (fromSeed): error/tertiary já vêm com contraste
+    // adequado no surface do tema - sem vermelho/laranja hardcoded.
+    final Color? countColor;
+    if (s.hasIncident) {
+      countColor = scheme.error;
+    } else if (s.hasOpen) {
+      countColor = scheme.tertiary;
+    } else if (s.childCount > 0) {
+      countColor = scheme.onSurfaceVariant;
+    } else {
+      countColor = null;
+    }
+
+    final cellBg = selected ? scheme.primaryContainer : scheme.surface;
 
     return Material(
-      color: theme.colorScheme.surface,
+      color: cellBg,
       borderRadius: BorderRadius.circular(8),
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
         onTap: onTap,
         child: Container(
-          alignment: Alignment.topLeft,
-          padding: EdgeInsets.all(compact ? 3 : 6),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(vertical: 2),
           decoration: BoxDecoration(
             border: Border.all(
-              color: selected
-                  ? theme.colorScheme.primary
-                  : theme.colorScheme.outlineVariant,
-              width: selected ? 2 : 1,
+              color: selected ? scheme.primary : scheme.outlineVariant,
+              width: selected ? 1.5 : 1,
             ),
             borderRadius: BorderRadius.circular(8),
           ),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text(
                 '${day.day}',
                 style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: compact ? 11 : 13,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                  fontSize: 12,
+                  height: 1.1,
+                  color: selected
+                      ? scheme.onPrimaryContainer
+                      : scheme.onSurface,
                 ),
               ),
-              if (statText.isNotEmpty)
+              if (countText.isNotEmpty)
                 Text(
-                  statText,
+                  countText,
+                  key: ValueKey(
+                    'gestao-day-count-${PresenceClock.dayKeyFor(day)}',
+                  ),
                   style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: hasOpen ? FontWeight.bold : FontWeight.normal,
-                    color: hasOpen
-                        ? theme.colorScheme.error
-                        : theme.colorScheme.onSurfaceVariant,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    height: 1.1,
+                    color: countColor,
                   ),
                 ),
             ],
@@ -764,20 +687,15 @@ class _GestaoRowTile extends StatelessWidget {
   final PresenceRecord record;
   final VoidCallback onTap;
 
-  static String _formatTime(DateTime instant) {
-    final saoPaulo = tz.TZDateTime.from(instant, PresenceClock.saoPauloLocation);
-    final hour = saoPaulo.hour.toString().padLeft(2, '0');
-    final minute = saoPaulo.minute.toString().padLeft(2, '0');
-    return '$hour:$minute';
-  }
-
   @override
   Widget build(BuildContext context) {
+    final arrived = PtBrDateTime.time(
+      PresenceClock.asSaoPaulo(record.arrivedAt),
+    );
     final meta = record.isOpen
-        ? 'Chegou ${_formatTime(record.arrivedAt)}'
-        : 'Saiu ${_formatTime(record.departedAt ?? record.arrivedAt)} · '
-            'chegou ${_formatTime(record.arrivedAt)}';
-    final hint = record.isOpen ? 'Saída' : 'Parecer';
+        ? 'Chegou $arrived'
+        : 'Saiu ${PtBrDateTime.time(PresenceClock.asSaoPaulo(record.departedAt ?? record.arrivedAt))} · '
+            'chegou $arrived';
 
     return Material(
       color: Theme.of(context).colorScheme.surface,
@@ -808,12 +726,9 @@ class _GestaoRowTile extends StatelessWidget {
                   ],
                 ),
               ),
-              Text(
-                hint,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.primary,
-                  fontWeight: FontWeight.w600,
-                ),
+              Icon(
+                Icons.chevron_right,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ],
           ),

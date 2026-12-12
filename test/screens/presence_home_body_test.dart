@@ -53,7 +53,7 @@ void main() {
       await pumpBody(tester, role: UserRole.admin);
 
       expect(find.byKey(const ValueKey('gestao-week-grid')), findsOneWidget);
-      expect(find.byKey(const ValueKey('gestao-registrar')), findsOneWidget);
+      expect(find.byKey(const ValueKey('gestao-fab-criancas')), findsOneWidget);
       expect(find.widgetWithText(TextButton, 'Nova'), findsNothing);
     });
 
@@ -61,7 +61,7 @@ void main() {
       await pumpBody(tester, role: UserRole.gestao);
 
       expect(find.byKey(const ValueKey('gestao-week-grid')), findsOneWidget);
-      expect(find.byKey(const ValueKey('gestao-registrar')), findsOneWidget);
+      expect(find.byKey(const ValueKey('gestao-fab-criancas')), findsOneWidget);
     });
 
     testWidgets('cuidador lands on the day view', (tester) async {

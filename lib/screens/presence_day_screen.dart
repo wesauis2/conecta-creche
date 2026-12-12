@@ -11,6 +11,7 @@ import '../presence/presence_record.dart';
 import '../presence/presence_repository.dart';
 import '../users/user_profile.dart';
 import '../users/user_repository.dart';
+import '../util/pt_br_datetime.dart';
 import 'children_screen.dart';
 import 'exit_form_screen.dart';
 import 'occurrence_form_screen.dart';
@@ -177,6 +178,9 @@ class _PresenceDayScreenState extends State<PresenceDayScreen> {
           dayKey: widget.dayKey,
           presenceRepository: widget.presenceRepository,
           focusRecordId: focusRecordId,
+          profile: widget.profile,
+          userRepository: widget.userRepository,
+          showRegisteredBy: widget.profile.role.canOperatePresence,
         ),
       ),
     );
@@ -756,21 +760,14 @@ class _PresenceRowTile extends StatelessWidget {
   final VoidCallback? onAdminEdit;
   final VoidCallback? onAdminDelete;
 
-  static String _formatTime(DateTime instant) {
-    final saoPaulo = tz.TZDateTime.from(instant, PresenceClock.saoPauloLocation);
-    final hour = saoPaulo.hour.toString().padLeft(2, '0');
-    final minute = saoPaulo.minute.toString().padLeft(2, '0');
-    return '$hour:$minute';
-  }
-
   @override
   Widget build(BuildContext context) {
     final open = row.open;
     final lastClosed = row.lastClosed;
     final meta = open != null
-        ? 'Chegou ${_formatTime(open.arrivedAt)}'
+        ? 'Chegou ${PtBrDateTime.time(PresenceClock.asSaoPaulo(open.arrivedAt))}'
         : lastClosed != null
-            ? 'Saiu ${_formatTime(lastClosed.departedAt ?? lastClosed.arrivedAt)}'
+            ? 'Saiu ${PtBrDateTime.time(PresenceClock.asSaoPaulo(lastClosed.departedAt ?? lastClosed.arrivedAt))}'
             : 'Sem registro hoje';
     final hint = switch (row.mode) {
       _RowMode.saida => 'Saída',
@@ -897,15 +894,8 @@ final RegExp _adminDateTimePattern =
 
 /// Formats [instant] as `dd/mm/aaaa hh:mm` in São Paulo civil time, for
 /// prefilling the admin edit dialog's text fields.
-String _formatAdminDateTime(DateTime instant) {
-  final saoPaulo = tz.TZDateTime.from(instant, PresenceClock.saoPauloLocation);
-  final dd = saoPaulo.day.toString().padLeft(2, '0');
-  final mm = saoPaulo.month.toString().padLeft(2, '0');
-  final yyyy = saoPaulo.year.toString().padLeft(4, '0');
-  final hh = saoPaulo.hour.toString().padLeft(2, '0');
-  final min = saoPaulo.minute.toString().padLeft(2, '0');
-  return '$dd/$mm/$yyyy $hh:$min';
-}
+String _formatAdminDateTime(DateTime instant) =>
+    PtBrDateTime.dateTime(PresenceClock.asSaoPaulo(instant));
 
 /// Parses a `dd/mm/aaaa hh:mm` string as a São Paulo civil instant, or
 /// returns `null` if it doesn't match the expected shape.

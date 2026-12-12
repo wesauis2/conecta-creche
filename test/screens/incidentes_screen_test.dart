@@ -204,7 +204,10 @@ void main() {
 
     expect(find.text('Detalhe do incidente'), findsOneWidget);
     expect(find.text('Temperatura elevada?'), findsOneWidget);
-    expect(find.text('u1'), findsOneWidget);
+    expect(find.textContaining('30/08/2026'), findsWidgets);
+    // Sem UserRepository no detalhe: não exibe uid cru.
+    expect(find.text('u1'), findsNothing);
+    expect(find.text('Registrado por'), findsNothing);
   });
 
   testWidgets('busca restringe a lista pelo texto', (tester) async {

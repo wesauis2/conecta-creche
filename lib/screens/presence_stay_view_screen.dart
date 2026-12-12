@@ -1,18 +1,30 @@
 import 'package:flutter/material.dart';
 
-import '../forms/form_media_answer.dart';
-import '../forms/form_media_preview.dart';
+import '../forms/form_question_repository.dart';
+import '../presence/parecer.dart';
 import '../presence/presence_answer.dart';
+import '../presence/presence_clock.dart';
 import '../presence/presence_record.dart';
 import '../presence/presence_repository.dart';
 import '../reports/report_aggregation.dart';
-import 'incidente_detail_screen.dart';
+import '../users/user_profile.dart';
+import '../users/user_repository.dart';
+import '../util/pt_br_datetime.dart';
+import 'exit_form_screen.dart';
+import 'occurrence_form_screen.dart';
+import 'parecer_form_screen.dart';
+import 'presence_answer_detail_screen.dart';
+import 'stay_answers_edit_screen.dart';
 
-/// Visão somente leitura da estadia de uma criança em um dia.
+/// Timeline da estadia de uma criança em um dia.
 ///
-/// Mostra chegada/saída e **todas** as respostas (ocorrências e incidentes),
-/// sem ações de edição. Para gestão/responsável acompanharem o dia sem
-/// misturar com o fluxo operacional de registrar.
+/// Eventos em ordem cronológica (chegada -> respostas -> saída), cada um
+/// numa linha própria. Respostas abrem o detalhe; a lista só mostra resumo
+/// (hora + prompt), para o detalhe valer a pena.
+///
+/// Com [allowActions] e [profile], a gestão pode **ocorrência** /
+/// **registrar saída** (registro aberto) ou **editar** (fechado).
+/// [showRegisteredBy] só para quem opera presença.
 class PresenceStayViewScreen extends StatefulWidget {
   const PresenceStayViewScreen({
     super.key,
@@ -21,6 +33,11 @@ class PresenceStayViewScreen extends StatefulWidget {
     required this.dayKey,
     required this.presenceRepository,
     this.focusRecordId,
+    this.allowActions = false,
+    this.profile,
+    this.formQuestionRepository,
+    this.userRepository,
+    this.showRegisteredBy = false,
   });
 
   final String childId;
@@ -30,6 +47,15 @@ class PresenceStayViewScreen extends StatefulWidget {
 
   /// Se informado, esse registro aparece primeiro / destacado.
   final String? focusRecordId;
+
+  /// Mostra ações Ocorrência / Editar / Registrar saída (gestão).
+  final bool allowActions;
+  final UserProfile? profile;
+  final FormQuestionRepository? formQuestionRepository;
+  final UserRepository? userRepository;
+
+  /// Quem registrou - só gestor/cuidador/admin.
+  final bool showRegisteredBy;
 
   @override
   State<PresenceStayViewScreen> createState() => _PresenceStayViewScreenState();
@@ -87,6 +113,227 @@ class _PresenceStayViewScreenState extends State<PresenceStayViewScreen> {
     }
   }
 
+  PresenceRecord? get _actionRecord {
+    final ordered = _orderedRecords();
+    if (ordered.isEmpty) {
+      return null;
+    }
+    return ordered.first;
+  }
+
+  bool get _canRegisterExit =>
+      widget.allowActions &&
+      widget.profile != null &&
+      (_actionRecord?.isOpen ?? false);
+
+  bool get _canRegisterOccurrence =>
+      _canRegisterExit && widget.formQuestionRepository != null;
+
+  List<PresenceAnswer> get _actionAnswers {
+    final record = _actionRecord;
+    if (record == null) return const [];
+    return _answersByRecordId[record.id] ?? const [];
+  }
+
+  /// Editar answers do dia (quando há respostas) ou parecer legado (registro
+  /// fechado sem answers de formulário).
+  bool get _canEdit {
+    if (!widget.allowActions ||
+        widget.profile == null ||
+        _actionRecord == null) {
+      return false;
+    }
+    if (_actionAnswers.isNotEmpty) {
+      return true;
+    }
+    return !_actionRecord!.isOpen;
+  }
+
+  Future<void> _registerOccurrence() async {
+    final record = _actionRecord;
+    final profile = widget.profile;
+    final forms = widget.formQuestionRepository;
+    if (record == null || !record.isOpen || profile == null || forms == null) {
+      return;
+    }
+
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (context) => OccurrenceFormScreen(
+          profile: profile,
+          recordId: record.id,
+          childName: widget.childName,
+          formQuestionRepository: forms,
+          presenceRepository: widget.presenceRepository,
+        ),
+      ),
+    );
+    if (mounted) {
+      await _reload();
+    }
+  }
+
+  Future<void> _registerExit() async {
+    final record = _actionRecord;
+    final profile = widget.profile;
+    if (record == null || !record.isOpen || profile == null) {
+      return;
+    }
+
+    final useExitForm = widget.formQuestionRepository != null;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Registrar saída?'),
+        content: Text(
+          useExitForm
+              ? 'Confirma a saída de ${widget.childName} agora? '
+                  'Em seguida você preenche o formulário de saída.'
+              : 'Confirma a saída de ${widget.childName} agora? '
+                  'Em seguida você preenche o parecer.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Registrar saída'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) {
+      return;
+    }
+
+    if (useExitForm) {
+      final closed = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (context) => ExitFormScreen(
+            profile: profile,
+            recordId: record.id,
+            childName: widget.childName,
+            formQuestionRepository: widget.formQuestionRepository!,
+            presenceRepository: widget.presenceRepository,
+          ),
+        ),
+      );
+      if (closed == true && mounted) {
+        await _reload();
+      }
+      return;
+    }
+
+    final parecer = await Navigator.of(context).push<Parecer>(
+      MaterialPageRoute(
+        builder: (context) => ParecerFormScreen(
+          title: 'Saída · ${widget.childName}',
+          confirmLabel: 'Confirmar saída',
+        ),
+      ),
+    );
+    if (parecer == null || !mounted) {
+      return;
+    }
+
+    try {
+      await widget.presenceRepository.registerDeparture(
+        recordId: record.id,
+        departedAt: PresenceClock.now(),
+        parecer: parecer,
+        updatedBy: profile.uid,
+      );
+      if (mounted) {
+        await _reload();
+      }
+    } on Object catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Não foi possível registrar a saída: $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> _editDay() async {
+    final record = _actionRecord;
+    final profile = widget.profile;
+    if (record == null || profile == null) {
+      return;
+    }
+
+    final answers = _actionAnswers;
+    if (answers.isNotEmpty) {
+      final saved = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (context) => StayAnswersEditScreen(
+            profile: profile,
+            recordId: record.id,
+            childName: widget.childName,
+            answers: answers,
+            presenceRepository: widget.presenceRepository,
+          ),
+        ),
+      );
+      if (saved == true && mounted) {
+        await _reload();
+      }
+      return;
+    }
+
+    if (record.isOpen) {
+      return;
+    }
+
+    final parecer = await Navigator.of(context).push<Parecer>(
+      MaterialPageRoute(
+        builder: (context) => ParecerFormScreen(
+          title: 'Parecer · ${widget.childName}',
+          confirmLabel: 'Salvar parecer',
+          initialParecer: record.parecer,
+        ),
+      ),
+    );
+    if (parecer == null || !mounted) {
+      return;
+    }
+
+    try {
+      await widget.presenceRepository.updateParecer(
+        recordId: record.id,
+        parecer: parecer,
+        updatedBy: profile.uid,
+      );
+      if (mounted) {
+        await _reload();
+      }
+    } on Object catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Não foi possível salvar o parecer: $error')),
+        );
+      }
+    }
+  }
+
+  void _openAnswerDetail(PresenceRecord record, PresenceAnswer answer) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => PresenceAnswerDetailScreen(
+          answer: answer,
+          childName: widget.childName,
+          dayKey: record.dayKey,
+          recordId: record.id,
+          childId: record.childId,
+          userRepository: widget.userRepository,
+          showRegisteredBy: widget.showRegisteredBy,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final summary = summarizeChildDay(
@@ -107,6 +354,54 @@ class _PresenceStayViewScreenState extends State<PresenceStayViewScreen> {
         ],
       ),
       body: _buildBody(context, summary),
+      bottomNavigationBar: _buildActionBar(),
+    );
+  }
+
+  Widget? _buildActionBar() {
+    if (_loading || _error != null) {
+      return null;
+    }
+    if (!_canRegisterExit && !_canEdit && !_canRegisterOccurrence) {
+      return null;
+    }
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        child: Row(
+          children: [
+            if (_canEdit) ...[
+              Expanded(
+                child: OutlinedButton(
+                  key: const ValueKey('stay-action-edit'),
+                  onPressed: _editDay,
+                  child: const Text('Editar'),
+                ),
+              ),
+              if (_canRegisterOccurrence || _canRegisterExit)
+                const SizedBox(width: 12),
+            ],
+            if (_canRegisterOccurrence) ...[
+              Expanded(
+                child: OutlinedButton(
+                  key: const ValueKey('stay-action-occurrence'),
+                  onPressed: _registerOccurrence,
+                  child: const Text('Ocorrência'),
+                ),
+              ),
+              if (_canRegisterExit) const SizedBox(width: 12),
+            ],
+            if (_canRegisterExit)
+              Expanded(
+                child: FilledButton(
+                  key: const ValueKey('stay-action-exit'),
+                  onPressed: _registerExit,
+                  child: const Text('Registrar saída'),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -128,14 +423,14 @@ class _PresenceStayViewScreenState extends State<PresenceStayViewScreen> {
 
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final ordered = _orderedRecords();
+    final events = _buildEvents();
 
     return ListView(
       key: ValueKey('stay-view-${widget.childId}-${widget.dayKey}'),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       children: [
         Text(
-          'Estadia · ${widget.dayKey}',
+          'Estadia · ${PtBrDateTime.dayKey(widget.dayKey)}',
           style: theme.textTheme.titleMedium,
         ),
         const SizedBox(height: 4),
@@ -163,14 +458,16 @@ class _PresenceStayViewScreenState extends State<PresenceStayViewScreen> {
             ],
           ),
         ],
-        const SizedBox(height: 8),
-        Text(
-          'Somente leitura: acompanhe o dia sem registrar alterações.',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: scheme.onSurfaceVariant,
+        if (!widget.allowActions) ...[
+          const SizedBox(height: 8),
+          Text(
+            'Somente leitura: acompanhe o dia sem registrar alterações.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
           ),
-        ),
-        if (ordered.isEmpty)
+        ],
+        if (events.isEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 24),
             child: Text(
@@ -178,18 +475,91 @@ class _PresenceStayViewScreenState extends State<PresenceStayViewScreen> {
               style: theme.textTheme.bodyMedium,
             ),
           )
-        else
-          for (final record in ordered) ...[
-            const SizedBox(height: 16),
-            _StayRecordCard(
-              record: record,
-              answers: _answersByRecordId[record.id] ?? const [],
-              childName: widget.childName,
-              highlighted: record.id == widget.focusRecordId,
+        else ...[
+          const SizedBox(height: 16),
+          for (var i = 0; i < events.length; i++)
+            _TimelineRow(
+              event: events[i],
+              isFirst: i == 0,
+              isLast: i == events.length - 1,
+              highlighted: events[i].recordId == widget.focusRecordId &&
+                  events[i].kind == _TimelineKind.arrival,
+              onAnswerTap: events[i].answer == null
+                  ? null
+                  : () => _openAnswerDetail(
+                        _recordById(events[i].recordId)!,
+                        events[i].answer!,
+                      ),
             ),
-          ],
+        ],
       ],
     );
+  }
+
+  PresenceRecord? _recordById(String id) {
+    for (final record in _records) {
+      if (record.id == id) return record;
+    }
+    return null;
+  }
+
+  List<_TimelineEvent> _buildEvents() {
+    final events = <_TimelineEvent>[];
+    for (final record in _orderedRecords()) {
+      events.add(
+        _TimelineEvent(
+          kind: _TimelineKind.arrival,
+          at: record.arrivedAt,
+          recordId: record.id,
+          title: 'Chegada',
+          subtitle: PtBrDateTime.time(PresenceClock.asSaoPaulo(record.arrivedAt)),
+        ),
+      );
+      for (final answer in _answersByRecordId[record.id] ?? const []) {
+        final when = answer.recordedAt ?? answer.createdAt ?? record.arrivedAt;
+        final kindLabel = answer.isIncident ? 'Incidente' : 'Ocorrência';
+        final value = answer.displayValue.trim();
+        events.add(
+          _TimelineEvent(
+            kind: answer.isIncident
+                ? _TimelineKind.incident
+                : _TimelineKind.occurrence,
+            at: when,
+            recordId: record.id,
+            title: kindLabel,
+            subtitle: answer.questionSnapshot.prompt,
+            value: value.isEmpty ? null : value,
+            answer: answer,
+          ),
+        );
+      }
+      if (record.departedAt != null) {
+        events.add(
+          _TimelineEvent(
+            kind: _TimelineKind.departure,
+            at: record.departedAt!,
+            recordId: record.id,
+            title: 'Saída',
+            subtitle: PtBrDateTime.time(
+              PresenceClock.asSaoPaulo(record.departedAt!),
+            ),
+          ),
+        );
+      } else if (record.isOpen) {
+        events.add(
+          _TimelineEvent(
+            kind: _TimelineKind.open,
+            at: record.arrivedAt,
+            recordId: record.id,
+            title: 'Ainda na creche',
+            subtitle: 'Registro aberto',
+          ),
+        );
+      }
+    }
+    // Ordem por registro (já cronológico) + respostas ordenadas; sem
+    // reordenar globalmente para manter "ainda na creche" no fim do bloco.
+    return events;
   }
 
   List<PresenceRecord> _orderedRecords() {
@@ -214,163 +584,155 @@ class _PresenceStayViewScreenState extends State<PresenceStayViewScreen> {
       };
 }
 
-class _StayRecordCard extends StatelessWidget {
-  const _StayRecordCard({
-    required this.record,
-    required this.answers,
-    required this.childName,
-    required this.highlighted,
+enum _TimelineKind { arrival, departure, open, incident, occurrence }
+
+class _TimelineEvent {
+  const _TimelineEvent({
+    required this.kind,
+    required this.at,
+    required this.recordId,
+    required this.title,
+    required this.subtitle,
+    this.value,
+    this.answer,
   });
 
-  final PresenceRecord record;
-  final List<PresenceAnswer> answers;
-  final String childName;
+  final _TimelineKind kind;
+  final DateTime at;
+  final String recordId;
+  final String title;
+  final String subtitle;
+
+  /// Resposta legível (abaixo da pergunta), quando houver.
+  final String? value;
+  final PresenceAnswer? answer;
+}
+
+class _TimelineRow extends StatelessWidget {
+  const _TimelineRow({
+    required this.event,
+    required this.isFirst,
+    required this.isLast,
+    required this.highlighted,
+    this.onAnswerTap,
+  });
+
+  final _TimelineEvent event;
+  final bool isFirst;
+  final bool isLast;
   final bool highlighted;
+  final VoidCallback? onAnswerTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final arrival = formatMinutesOfDay(minutesOfDay(record.arrivedAt));
-    final departure = record.departedAt == null
-        ? 'Ainda na creche'
-        : formatMinutesOfDay(minutesOfDay(record.departedAt!));
+    final isIncident = event.kind == _TimelineKind.incident;
+    final tappable = onAnswerTap != null;
 
-    final incidents = answers.where((a) => a.isIncident).toList();
-    final routine = answers.where((a) => !a.isIncident).toList();
+    final icon = switch (event.kind) {
+      _TimelineKind.arrival => Icons.login,
+      _TimelineKind.departure => Icons.logout,
+      _TimelineKind.open => Icons.schedule,
+      _TimelineKind.incident => Icons.warning_amber_outlined,
+      _TimelineKind.occurrence => Icons.notes_outlined,
+    };
+    final iconColor = isIncident
+        ? scheme.error
+        : highlighted
+            ? scheme.primary
+            : scheme.onSurfaceVariant;
 
-    return Card(
-      key: ValueKey('stay-record-${record.id}'),
-      elevation: highlighted ? 1 : 0,
-      color: highlighted
-          ? scheme.primaryContainer.withValues(alpha: 0.35)
-          : null,
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    final timeLabel = PtBrDateTime.time(PresenceClock.asSaoPaulo(event.at));
+
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Chegada $arrival · Saída $departure',
-              style: theme.textTheme.titleSmall,
-            ),
-            if (record.isOpen)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(
-                  'Registro aberto',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.tertiary,
+            SizedBox(
+              width: 28,
+              child: Column(
+                children: [
+                  Expanded(
+                    child: Container(
+                      width: 2,
+                      color: isFirst
+                          ? Colors.transparent
+                          : scheme.outlineVariant,
+                    ),
                   ),
-                ),
+                  Icon(icon, size: 20, color: iconColor),
+                  Expanded(
+                    child: Container(
+                      width: 2,
+                      color: isLast
+                          ? Colors.transparent
+                          : scheme.outlineVariant,
+                    ),
+                  ),
+                ],
               ),
-            if (incidents.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Text(
-                'Incidentes',
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: scheme.error,
-                ),
-              ),
-              for (final answer in incidents)
-                _AnswerTile(
-                  answer: answer,
-                  emphasizeIncident: true,
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (context) => IncidenteDetailScreen(
-                          incident: PresenceIncident(
-                            answer: answer,
-                            recordId: record.id,
-                            childId: record.childId,
-                            dayKey: record.dayKey,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          timeLabel,
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: scheme.onSurfaceVariant,
                           ),
-                          childName: childName,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          event.title,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: isIncident ? scheme.error : null,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      event.subtitle,
+                      style: theme.textTheme.bodyLarge,
+                    ),
+                    if (event.value case final value?) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        value,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w400,
+                          color: scheme.onSurfaceVariant,
                         ),
                       ),
-                    );
-                  },
-                ),
-            ],
-            if (routine.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Text('Ocorrências e saída', style: theme.textTheme.labelLarge),
-              for (final answer in routine)
-                _AnswerTile(answer: answer, emphasizeIncident: false),
-            ],
-            if (answers.isEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 10),
-                child: Text(
-                  'Nenhuma ocorrência ou incidente neste registro.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
+                    ],
+                  ],
                 ),
               ),
+            ),
+            if (tappable)
+              Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
           ],
         ),
       ),
     );
-  }
-}
 
-class _AnswerTile extends StatelessWidget {
-  const _AnswerTile({
-    required this.answer,
-    required this.emphasizeIncident,
-    this.onTap,
-  });
-
-  final PresenceAnswer answer;
-  final bool emphasizeIncident;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final when = answer.recordedAt ?? answer.createdAt;
-    final media = FormMediaAnswer.tryParse(answer.value);
-    final time = when == null ? null : _formatTime(when);
-
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      dense: true,
-      leading: emphasizeIncident
-          ? Icon(Icons.warning_amber_outlined, color: scheme.error)
-          : media != null && media.mime.startsWith('image/')
-              ? SizedBox(
-                  width: 40,
-                  height: 40,
-                  child: FormMediaPreview(
-                    media: media,
-                    maxHeight: 40,
-                    showLabel: false,
-                  ),
-                )
-              : const Icon(Icons.notes_outlined),
-      title: Text(answer.questionSnapshot.prompt),
-      subtitle: Text(
-        [
-          ?time,
-          answer.recordedPhase.label,
-          if (answer.displayValue.isNotEmpty) answer.displayValue,
-        ].join(' · '),
-      ),
-      trailing: onTap != null ? const Icon(Icons.chevron_right) : null,
-      onTap: onTap ??
-          (media != null && media.mime.startsWith('image/')
-              ? () => showFormMediaFullscreen(context, media)
-              : null),
+    if (!tappable) {
+      return content;
+    }
+    return InkWell(
+      key: ValueKey('stay-event-${event.answer?.id ?? event.kind.name}'),
+      onTap: onAnswerTap,
+      borderRadius: BorderRadius.circular(8),
+      child: content,
     );
-  }
-
-  static String _formatTime(DateTime when) {
-    final local = when.toLocal();
-    final h = local.hour.toString().padLeft(2, '0');
-    final m = local.minute.toString().padLeft(2, '0');
-    return '$h:$m';
   }
 }

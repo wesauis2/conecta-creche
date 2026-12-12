@@ -198,4 +198,26 @@ class UserRepository {
       'updatedAt': FieldValue.serverTimestamp(),
     });
   }
+
+  /// Nome útil para UI (displayName -> e-mail). Retorna `null` se não houver
+  /// dado legível - **não** devolve o uid.
+  Future<String?> displayNameForUid(String uid) async {
+    if (uid.trim().isEmpty) {
+      return null;
+    }
+    final snapshot = await _users.doc(uid).get();
+    final data = snapshot.data();
+    if (data == null) {
+      return null;
+    }
+    final name = (data['displayName'] as String?)?.trim();
+    if (name != null && name.isNotEmpty) {
+      return name;
+    }
+    final email = (data['email'] as String?)?.trim();
+    if (email != null && email.isNotEmpty) {
+      return email;
+    }
+    return null;
+  }
 }

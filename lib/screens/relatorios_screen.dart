@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../forms/form_media_answer.dart';
-import '../forms/form_media_preview.dart';
 import '../presence/child.dart';
 import '../presence/child_repository.dart';
 import '../presence/presence_answer.dart';
@@ -9,7 +7,8 @@ import '../presence/presence_clock.dart';
 import '../presence/presence_record.dart';
 import '../presence/presence_repository.dart';
 import '../reports/report_aggregation.dart';
-import 'incidente_detail_screen.dart';
+import '../util/pt_br_datetime.dart';
+import 'presence_answer_detail_screen.dart';
 import 'presence_stay_view_screen.dart';
 
 /// Tab Relatórios do responsável: macro->micro só das crianças vinculadas.
@@ -404,7 +403,8 @@ class _RelatorioChildDetailScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
           Text(
-            'Semana ${period.startDayKey} -> ${period.endDayKey}',
+            'Semana ${PtBrDateTime.dayKey(period.startDayKey)} -> '
+            '${PtBrDateTime.dayKey(period.endDayKey)}',
             style: theme.textTheme.titleSmall,
           ),
           const SizedBox(height: 4),
@@ -475,7 +475,7 @@ class _DayDetailSection extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                dayKey,
+                PtBrDateTime.dayKey(dayKey),
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: isFocus ? FontWeight.w700 : FontWeight.w500,
                 ),
@@ -566,14 +566,32 @@ class _RecordAnswersTile extends StatelessWidget {
   final bool departureOutlier;
   final PresenceRepository presenceRepository;
 
+  void _openAnswer(BuildContext context, PresenceAnswer answer) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => PresenceAnswerDetailScreen(
+          answer: answer,
+          childName: childName,
+          dayKey: record.dayKey,
+          recordId: record.id,
+          childId: record.childId,
+          presenceRepository: presenceRepository,
+          showRegisteredBy: false,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final arrival = formatMinutesOfDay(minutesOfDay(record.arrivedAt));
+    final arrival = PtBrDateTime.time(
+      PresenceClock.asSaoPaulo(record.arrivedAt),
+    );
     final departure = record.departedAt == null
         ? '-'
-        : formatMinutesOfDay(minutesOfDay(record.departedAt!));
+        : PtBrDateTime.time(PresenceClock.asSaoPaulo(record.departedAt!));
     final incidents = answers.where((a) => a.isIncident).toList();
     final routine = answers.where((a) => !a.isIncident).toList();
 
@@ -620,36 +638,21 @@ class _RecordAnswersTile extends StatelessWidget {
                     color: scheme.error,
                   ),
                   title: Text(answer.questionSnapshot.prompt),
-                  subtitle: Text(
-                    [
-                      answer.recordedPhase.label,
-                      if (answer.displayValue.isNotEmpty) answer.displayValue,
-                    ].join(' · '),
-                  ),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (context) => IncidenteDetailScreen(
-                          incident: PresenceIncident(
-                            answer: answer,
-                            recordId: record.id,
-                            childId: record.childId,
-                            dayKey: record.dayKey,
-                          ),
-                          childName: childName,
-                          presenceRepository: presenceRepository,
-                        ),
-                      ),
-                    );
-                  },
+                  onTap: () => _openAnswer(context, answer),
                 ),
             ],
             if (routine.isNotEmpty) ...[
               const SizedBox(height: 6),
               Text('Ocorrências e saída', style: theme.textTheme.labelLarge),
               for (final answer in routine)
-                _ReportAnswerLine(answer: answer),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: Text(answer.questionSnapshot.prompt),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _openAnswer(context, answer),
+                ),
             ],
             if (answers.isEmpty)
               Padding(
@@ -662,39 +665,6 @@ class _RecordAnswersTile extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _ReportAnswerLine extends StatelessWidget {
-  const _ReportAnswerLine({required this.answer});
-
-  final PresenceAnswer answer;
-
-  @override
-  Widget build(BuildContext context) {
-    final media = FormMediaAnswer.tryParse(answer.value);
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      dense: true,
-      leading: media != null && media.mime.startsWith('image/')
-          ? SizedBox(
-              width: 36,
-              height: 36,
-              child: FormMediaPreview(
-                media: media,
-                maxHeight: 36,
-                showLabel: false,
-              ),
-            )
-          : const Icon(Icons.notes_outlined, size: 20),
-      title: Text(
-        '${answer.questionSnapshot.prompt}: ${answer.displayValue}',
-      ),
-      subtitle: Text(answer.recordedPhase.label),
-      onTap: media != null && media.mime.startsWith('image/')
-          ? () => showFormMediaFullscreen(context, media)
-          : null,
     );
   }
 }
