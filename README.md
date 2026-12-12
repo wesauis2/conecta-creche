@@ -4,37 +4,35 @@ Canal entre a rotina diária na creche e os pais de crianças de 1 a 5 anos: pre
 
 Glossário de domínio: [`CONTEXT.md`](CONTEXT.md).
 
-## Credenciais locais
+## Guias
 
-Firebase e Google Sign-In exigem arquivos que **não** são versionados (`android/app/google-services.json`, keystore de release, etc.).
+| Guia | Para quem |
+| --- | --- |
+| [`guias/desenvolvimento.md`](guias/desenvolvimento.md) | Preparar ambiente (Windows/Linux) e desenvolver |
+| [`guias/implantacao.md`](guias/implantacao.md) | Firebase, APK de produção, admin e gestor |
+| [`guias/instalacao.md`](guias/instalacao.md) | Instalar o APK no celular e pedir liberação |
 
-Para configurar seu projeto Firebase passo a passo (console + `google-services.json` local: **sem** exigir `firebase login` para rodar o app):
-
-```bash
-./sh/firebase-setup.sh
-```
-
-Publicar regras Firestore na nuvem **sim** exige `firebase login` (ver abaixo).
-
-APK release para instalar no celular: gere o keystore uma vez (`./sh/create-keystore.sh`), cadastre o SHA no Firebase, depois `./sh/make_apk.sh`. Sem isso o Play Protect pode marcar o APK como nocivo.
-
-## Desenvolvimento
+## Comandos rápidos
 
 ```bash
 flutter pub get
 flutter analyze
+flutter test
 flutter run
 ```
 
-Requisitos: Flutter SDK compatível com `sdk: ^3.12.2` em `pubspec.yaml`.
-
-## Firestore
-
-Após o primeiro login Google, o app grava `users/{uid}` no Firestore. Para publicar as regras na nuvem (requer `firebase login` uma vez):
+Wizards Firebase (detalhe em implantação):
 
 ```bash
-firebase login
-firebase deploy --only firestore:rules
+./sh/firebase-setup.sh                          # Linux / macOS / WSL
+# Windows: .\sh\firebase_conecta_creche_atualizado.ps1
 ```
 
-O arquivo `firestore.rules` no repositório é a fonte das permissões; no console, edite `user_roles/{uid}` para promover o primeiro admin/gestão.
+APK de produção (exige keystore; ver implantação):
+
+```bash
+./sh/create-keystore.sh
+./sh/make_apk.sh
+```
+
+Requisitos: Flutter SDK compatível com `sdk: ^3.12.2` em `pubspec.yaml`.
