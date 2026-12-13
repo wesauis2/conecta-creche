@@ -39,6 +39,29 @@ class ChildrenScreen extends StatefulWidget {
 }
 
 class _ChildrenScreenState extends State<ChildrenScreen> {
+  Future<void> _createChild() async {
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => const _NewChildDialog(),
+    );
+    if (name == null || name.isEmpty || !mounted) {
+      return;
+    }
+
+    try {
+      await widget.childRepository.createChild(
+        name: name,
+        createdBy: widget.profile.uid,
+      );
+    } on Object catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Não foi possível criar a criança: $error')),
+        );
+      }
+    }
+  }
+
   Future<void> _editName(Child child) async {
     final newName = await showDialog<String>(
       context: context,
@@ -250,6 +273,11 @@ class _ChildrenScreenState extends State<ChildrenScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Crianças')),
+      floatingActionButton: FloatingActionButton(
+        onPressed: _createChild,
+        tooltip: 'Nova criança',
+        child: const Icon(Icons.add),
+      ),
       body: StreamBuilder<List<Child>>(
         stream: widget.childRepository.watchChildren(
           activeOnly: !canInactivate,
@@ -274,14 +302,12 @@ class _ChildrenScreenState extends State<ChildrenScreen> {
 
           final children = snapshot.data!;
           if (children.isEmpty) {
-            return Center(
+            return const Center(
               child: Padding(
-                padding: const EdgeInsets.all(24),
+                padding: EdgeInsets.all(24),
                 child: Text(
-                  canInactivate
-                      ? 'Nenhuma criança cadastrada.'
-                      : 'Nenhuma criança ativa cadastrada.\n'
-                          'Cadastre uma pela tela de Presença.',
+                  'Nenhuma criança cadastrada.\n'
+                  'Toque em + para cadastrar.',
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -306,9 +332,9 @@ class _ChildrenScreenState extends State<ChildrenScreen> {
                   };
 
                   return ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(8, 8, 8, 24),
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 96),
                     itemCount: children.length,
-                    separatorBuilder: (_, _) => const Divider(height: 1),
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
                     itemBuilder: (context, index) {
                       final child = children[index];
                       final levelName = child.levelId == null
@@ -328,49 +354,20 @@ class _ChildrenScreenState extends State<ChildrenScreen> {
                                   'responsável'
                                   '${child.responsibleUids.length == 1 ? '' : 'eis'}',
                       ];
-                      return ListTile(
-                        title: Text(child.name),
+                      return _ChildCard(
+                        child: child,
                         subtitle: subtitleParts.isEmpty
                             ? null
-                            : Text(subtitleParts.join(' · ')),
-                        leading: CircleAvatar(
-                          child: Text(
-                            child.name.isNotEmpty
-                                ? child.name[0].toUpperCase()
-                                : '?',
-                          ),
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (canManagePlacement)
-                              IconButton(
-                                tooltip: 'Nível e turma',
-                                onPressed: () => _editLevelAndClass(child),
-                                icon: const Icon(Icons.school_outlined),
-                              ),
-                            if (canManageLinks)
-                              IconButton(
-                                tooltip: 'Responsáveis',
-                                onPressed: () => _editResponsibles(child),
-                                icon: const Icon(Icons.link),
-                              ),
-                            if (canInactivate)
-                              IconButton(
-                                tooltip:
-                                    child.active ? 'Inativar' : 'Reativar',
-                                onPressed: () => child.active
-                                    ? _confirmInactivate(child)
-                                    : _setActive(child, true),
-                                icon: Icon(
-                                  child.active
-                                      ? Icons.block_outlined
-                                      : Icons.restore_outlined,
-                                ),
-                              ),
-                          ],
-                        ),
-                        onTap: () => _editName(child),
+                            : subtitleParts.join(' · '),
+                        canManagePlacement: canManagePlacement,
+                        canManageLinks: canManageLinks,
+                        canInactivate: canInactivate,
+                        onEditName: () => _editName(child),
+                        onEditPlacement: () => _editLevelAndClass(child),
+                        onEditResponsibles: () => _editResponsibles(child),
+                        onToggleActive: () => child.active
+                            ? _confirmInactivate(child)
+                            : _setActive(child, true),
                       );
                     },
                   );
@@ -379,6 +376,106 @@ class _ChildrenScreenState extends State<ChildrenScreen> {
             },
           );
         },
+      ),
+    );
+  }
+}
+
+class _ChildCard extends StatelessWidget {
+  const _ChildCard({
+    required this.child,
+    required this.subtitle,
+    required this.canManagePlacement,
+    required this.canManageLinks,
+    required this.canInactivate,
+    required this.onEditName,
+    required this.onEditPlacement,
+    required this.onEditResponsibles,
+    required this.onToggleActive,
+  });
+
+  final Child child;
+  final String? subtitle;
+  final bool canManagePlacement;
+  final bool canManageLinks;
+  final bool canInactivate;
+  final VoidCallback onEditName;
+  final VoidCallback onEditPlacement;
+  final VoidCallback onEditResponsibles;
+  final VoidCallback onToggleActive;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final initial =
+        child.name.isNotEmpty ? child.name[0].toUpperCase() : '?';
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onEditName,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+          child: Row(
+            children: [
+              CircleAvatar(
+                backgroundColor: child.active
+                    ? scheme.primaryContainer
+                    : scheme.surfaceContainerHighest,
+                foregroundColor: child.active
+                    ? scheme.onPrimaryContainer
+                    : scheme.onSurfaceVariant,
+                child: Text(initial),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      child.name,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle!,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (canManagePlacement)
+                IconButton(
+                  tooltip: 'Nível e turma',
+                  onPressed: onEditPlacement,
+                  icon: const Icon(Icons.school_outlined),
+                ),
+              if (canManageLinks)
+                IconButton(
+                  tooltip: 'Responsáveis',
+                  onPressed: onEditResponsibles,
+                  icon: const Icon(Icons.link),
+                ),
+              if (canInactivate)
+                IconButton(
+                  tooltip: child.active ? 'Inativar' : 'Reativar',
+                  onPressed: onToggleActive,
+                  icon: Icon(
+                    child.active
+                        ? Icons.block_outlined
+                        : Icons.restore_outlined,
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -489,6 +586,47 @@ class _SelectPlacementDialogState extends State<_SelectPlacementDialog> {
   }
 }
 
+class _NewChildDialog extends StatefulWidget {
+  const _NewChildDialog();
+
+  @override
+  State<_NewChildDialog> createState() => _NewChildDialogState();
+}
+
+class _NewChildDialogState extends State<_NewChildDialog> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Nova criança'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        decoration: const InputDecoration(labelText: 'Nome ou apelido'),
+        textInputAction: TextInputAction.done,
+        onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
+          child: const Text('Salvar'),
+        ),
+      ],
+    );
+  }
+}
+
 class _EditNameDialog extends StatefulWidget {
   const _EditNameDialog({required this.initialName});
 
@@ -561,20 +699,55 @@ class _SelectResponsiblesDialogState extends State<_SelectResponsiblesDialog> {
     return user.email ?? user.uid;
   }
 
+  String _initials(UserProfile user) {
+    final name = user.displayName?.trim();
+    if (name != null && name.isNotEmpty) {
+      final parts = name.split(RegExp(r'\s+'));
+      if (parts.length >= 2) {
+        return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+      }
+      return name[0].toUpperCase();
+    }
+    final email = user.email?.trim();
+    if (email != null && email.isNotEmpty) {
+      return email[0].toUpperCase();
+    }
+    return '?';
+  }
+
+  void _toggle(String uid, bool selected) {
+    setState(() {
+      if (selected) {
+        _selected.add(uid);
+      } else {
+        _selected.remove(uid);
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    final dialogWidth =
+        (MediaQuery.sizeOf(context).width - 48).clamp(280.0, 420.0);
+
     return AlertDialog(
-      title: Text('Responsáveis de ${widget.childName}'),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      title: Text(
+        'Responsáveis de ${widget.childName}',
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
       content: SizedBox(
-        width: double.maxFinite,
+        width: dialogWidth,
         height: 360,
         child: Column(
           children: [
             TextField(
               decoration: const InputDecoration(
-                labelText: 'Buscar',
-                hintText: 'Nome ou e-mail',
+                isDense: true,
+                hintText: 'Buscar nome ou e-mail',
                 prefixIcon: Icon(Icons.search),
+                border: OutlineInputBorder(),
               ),
               onChanged: (value) => setState(() => _query = value),
             ),
@@ -619,23 +792,73 @@ class _SelectResponsiblesDialogState extends State<_SelectResponsiblesDialog> {
 
                   return ListView.builder(
                     itemCount: responsaveis.length,
+                    itemExtent: 64,
                     itemBuilder: (context, index) {
                       final user = responsaveis[index];
                       final checked = _selected.contains(user.uid);
-                      return CheckboxListTile(
-                        value: checked,
-                        title: Text(_label(user)),
-                        subtitle: user.email != null ? Text(user.email!) : null,
-                        controlAffinity: ListTileControlAffinity.leading,
-                        onChanged: (value) {
-                          setState(() {
-                            if (value == true) {
-                              _selected.add(user.uid);
-                            } else {
-                              _selected.remove(user.uid);
-                            }
-                          });
-                        },
+                      final email = user.email?.trim();
+                      final photoUrl = user.photoUrl;
+                      return InkWell(
+                        onTap: () => _toggle(user.uid, !checked),
+                        child: Row(
+                          children: [
+                            Checkbox(
+                              value: checked,
+                              visualDensity: VisualDensity.compact,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                              onChanged: (value) =>
+                                  _toggle(user.uid, value == true),
+                            ),
+                            const SizedBox(width: 4),
+                            CircleAvatar(
+                              radius: 18,
+                              backgroundImage: photoUrl != null
+                                  ? NetworkImage(photoUrl)
+                                  : null,
+                              child: photoUrl == null
+                                  ? Text(
+                                      _initials(user),
+                                      style: const TextStyle(fontSize: 12),
+                                    )
+                                  : null,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _label(user),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyLarge
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                  ),
+                                  if (email != null && email.isNotEmpty)
+                                    Text(
+                                      email,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       );
                     },
                   );

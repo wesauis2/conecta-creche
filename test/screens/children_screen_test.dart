@@ -187,7 +187,7 @@ void main() {
     expect(find.textContaining('Excluir'), findsNothing);
   });
 
-  testWidgets('cuidador sees the active-only empty state when no children exist',
+  testWidgets('shows empty state with create hint when no children exist',
       (tester) async {
     await tester.pumpWidget(
       _wrap(
@@ -199,25 +199,35 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(
-      find.textContaining('Nenhuma criança ativa cadastrada.'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('Nenhuma criança cadastrada.'), findsOneWidget);
+    expect(find.textContaining('Toque em + para cadastrar.'), findsOneWidget);
+    expect(find.byTooltip('Nova criança'), findsOneWidget);
   });
 
-  testWidgets('gestão sees the generic empty state when no children exist',
-      (tester) async {
+  testWidgets('cuidador can create a child from the FAB', (tester) async {
     await tester.pumpWidget(
       _wrap(
         ChildrenScreen(
-          profile: _profile(UserRole.gestao),
+          profile: _profile(UserRole.cuidador),
           childRepository: repository,
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Nenhuma criança cadastrada.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Nova criança'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Nova criança'), findsWidgets);
+    await tester.enterText(find.byType(TextField), 'Sofia');
+    await tester.tap(find.text('Salvar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sofia'), findsOneWidget);
+    final docs = await firestore.collection('children').get();
+    expect(docs.docs, hasLength(1));
+    expect(docs.docs.single.data()['name'], 'Sofia');
+    expect(docs.docs.single.data()['active'], isTrue);
   });
 
   testWidgets('blocks access for roles without canOperatePresence',
