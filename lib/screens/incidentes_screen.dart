@@ -13,6 +13,9 @@ import 'incidente_detail_screen.dart';
 
 /// Visão global de incidentes (gestão+): lista filtrável e detalhe ao tocar.
 /// Ver CONTEXT.md "Incidente".
+///
+/// Linha visual alinhada à presença: cards com faixa de alerta, pergunta +
+/// resposta no resumo; toque abre o detalhe completo.
 class IncidentesScreen extends StatefulWidget {
   IncidentesScreen({
     super.key,
@@ -123,7 +126,7 @@ class _IncidentesScreenState extends State<IncidentesScreen> {
         _childName(incident.childId),
         answer.questionSnapshot.prompt,
         answer.displayValue,
-        incident.dayKey,
+        PtBrDateTime.dayKey(incident.dayKey),
         answer.recordedPhase.label,
       ].join(' ').toLowerCase();
       return haystack.contains(_searchQuery);
@@ -144,7 +147,6 @@ class _IncidentesScreenState extends State<IncidentesScreen> {
       confirmText: 'Filtrar',
     );
     if (!mounted) return;
-    // cancelText still returns null: treat as "todos os dias".
     setState(() {
       _dayKey = picked == null ? null : PresenceClock.dayKeyFor(picked);
     });
@@ -167,6 +169,7 @@ class _IncidentesScreenState extends State<IncidentesScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(
@@ -181,38 +184,47 @@ class _IncidentesScreenState extends State<IncidentesScreen> {
         ],
       ),
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
             child: TextField(
               key: const ValueKey('incidentes-search'),
               controller: _searchController,
               decoration: InputDecoration(
-                labelText: 'Buscar',
-                hintText: 'Criança, pergunta ou resposta',
+                hintText: 'Buscar criança, pergunta ou resposta',
                 prefixIcon: const Icon(Icons.search),
-                border: const OutlineInputBorder(),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
                 isDense: true,
                 suffixIcon: _searchQuery.isEmpty
                     ? null
                     : IconButton(
                         tooltip: 'Limpar busca',
-                        onPressed: () {
-                          _searchController.clear();
-                        },
+                        onPressed: _searchController.clear,
                         icon: const Icon(Icons.clear),
                       ),
               ),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
             child: Row(
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
                     key: const ValueKey('incidentes-day-filter'),
                     onPressed: _pickDay,
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
                     icon: const Icon(Icons.calendar_today_outlined, size: 18),
                     label: Text(
                       _dayKey == null
@@ -222,14 +234,16 @@ class _IncidentesScreenState extends State<IncidentesScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 8),
                 Expanded(
                   child: DropdownButtonFormField<String?>(
                     key: const ValueKey('incidentes-child-filter'),
                     initialValue: _childId,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Criança',
-                      border: OutlineInputBorder(),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                       isDense: true,
                     ),
                     items: [
@@ -254,7 +268,7 @@ class _IncidentesScreenState extends State<IncidentesScreen> {
           ),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
             child: Row(
               children: [
                 FilterChip(
@@ -286,15 +300,12 @@ class _IncidentesScreenState extends State<IncidentesScreen> {
           if (!_loading && _error == null)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  _filteredIncidents.length == 1
-                      ? '1 incidente'
-                      : '${_filteredIncidents.length} incidentes',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
+              child: Text(
+                _filteredIncidents.length == 1
+                    ? '1 incidente'
+                    : '${_filteredIncidents.length} incidentes',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
                 ),
               ),
             ),
@@ -333,48 +344,153 @@ class _IncidentesScreenState extends State<IncidentesScreen> {
       );
     }
 
-    final scheme = Theme.of(context).colorScheme;
-
     return ListView.separated(
       key: const ValueKey('incidentes-list'),
-      padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
       itemCount: visible.length,
-      separatorBuilder: (_, _) => const Divider(height: 1),
+      separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
         final incident = visible[index];
-        final answer = incident.answer;
-        final when = answer.recordedAt ?? answer.createdAt;
-        final subtitle = [
-          PtBrDateTime.dayKey(incident.dayKey),
-          if (when != null)
-            PtBrDateTime.dateTime(PresenceClock.asSaoPaulo(when)),
-          answer.recordedPhase.label,
-          if (answer.displayValue.isNotEmpty) answer.displayValue,
-        ].join(' · ');
-
-        final media = FormMediaAnswer.tryParse(answer.value);
-        return ListTile(
-          key: ValueKey('incident-${answer.id}'),
-          leading: media != null && media.mime.startsWith('image/')
-              ? SizedBox(
-                  width: 48,
-                  height: 48,
-                  child: FormMediaPreview(
-                    media: media,
-                    maxHeight: 48,
-                    showLabel: false,
-                  ),
-                )
-              : Icon(Icons.warning_amber_outlined, color: scheme.error),
-          title: Text(_childName(incident.childId)),
-          subtitle: Text(
-            '${answer.questionSnapshot.prompt}\n$subtitle',
-          ),
-          isThreeLine: true,
-          trailing: const Icon(Icons.chevron_right),
+        return _IncidenteRowTile(
+          incident: incident,
+          childName: _childName(incident.childId),
           onTap: () => _openDetail(incident),
         );
       },
+    );
+  }
+}
+
+class _IncidenteRowTile extends StatelessWidget {
+  const _IncidenteRowTile({
+    required this.incident,
+    required this.childName,
+    required this.onTap,
+  });
+
+  final PresenceIncident incident;
+  final String childName;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final answer = incident.answer;
+    final when = answer.recordedAt ?? answer.createdAt;
+    final media = FormMediaAnswer.tryParse(answer.value);
+    final valueText = answer.displayValue.trim();
+    final meta = [
+      PtBrDateTime.dayKey(incident.dayKey),
+      if (when != null) PtBrDateTime.time(PresenceClock.asSaoPaulo(when)),
+      answer.recordedPhase.label,
+    ].join(' · ');
+
+    return Material(
+      key: ValueKey('incident-${answer.id}'),
+      color: Color.alphaBlend(
+        scheme.errorContainer.withValues(alpha: 0.35),
+        scheme.surface,
+      ),
+      borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(width: 5, color: scheme.error),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.warning_amber_outlined,
+                            key: ValueKey('incident-warning-${answer.id}'),
+                            color: scheme.error,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              childName,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: scheme.errorContainer,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              answer.recordedPhase.label,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: scheme.onErrorContainer,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        answer.questionSnapshot.prompt,
+                        style: theme.textTheme.bodyLarge,
+                      ),
+                      if (valueText.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          valueText,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w400,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                      if (media != null && media.mime.startsWith('image/')) ...[
+                        const SizedBox(height: 8),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: FormMediaPreview(
+                            media: media,
+                            maxHeight: 72,
+                            showLabel: false,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 6),
+                      Text(
+                        meta,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Icon(
+                  Icons.chevron_right,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
