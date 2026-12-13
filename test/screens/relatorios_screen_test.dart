@@ -53,7 +53,8 @@ void main() {
     expect(find.textContaining('Nenhuma criança vinculada'), findsOneWidget);
   });
 
-  testWidgets('macro card e drill-down com answers em rótulos', (tester) async {
+  testWidgets('lista semanal e detalhe abre timeline ao tocar no dia',
+      (tester) async {
     final sofiaId =
         await childRepository.createChild(name: 'Sofia', createdBy: 'u1');
     await childRepository.setChildResponsibles(
@@ -62,7 +63,6 @@ void main() {
       updatedBy: 'u1',
     );
 
-    // Criança não vinculada não aparece.
     await childRepository.createChild(name: 'Pedro', createdBy: 'u1');
 
     final recordId = await presenceRepository.registerArrival(
@@ -85,7 +85,6 @@ void main() {
       updatedBy: 'u1',
     );
 
-    // Mais um dia para alimentar mediana/rotina.
     final r2 = await presenceRepository.registerArrival(
       childId: sofiaId,
       dayKey: '2026-11-03',
@@ -115,13 +114,11 @@ void main() {
     expect(find.text('Sofia'), findsOneWidget);
     expect(find.text('Pedro'), findsNothing);
     expect(find.text('Incidente'), findsWidgets);
-    expect(find.textContaining('Rotina na semana'), findsOneWidget);
+    expect(find.text('Incidente em 02/11/2026'), findsOneWidget);
+    expect(find.textContaining('Saiu às'), findsOneWidget);
+    expect(find.textContaining('Chegou às'), findsOneWidget);
     expect(
-      find.text('Semana 01/11/2026 -> 07/11/2026'),
-      findsOneWidget,
-    );
-    expect(
-      find.text('Resumo de hoje (02/11/2026)'),
+      find.text('Semana 01/11/2026 até 07/11/2026'),
       findsOneWidget,
     );
 
@@ -129,26 +126,31 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(ValueKey('relatorio-detail-$sofiaId')), findsOneWidget);
-    final recordFinder = find.byKey(ValueKey('relatorio-record-$recordId'));
-    await tester.ensureVisible(recordFinder);
-    await tester.pumpAndSettle();
-    expect(recordFinder, findsOneWidget);
-    expect(find.text('Incidentes'), findsWidgets);
-    expect(find.textContaining('Temperatura elevada?'), findsWidgets);
-    // Resumo na lista - resposta completa só no detalhe.
-    expect(find.text('Sim'), findsNothing);
+    expect(
+      find.textContaining('Acompanhe os dias da semana'),
+      findsNothing,
+    );
+    expect(find.textContaining('Rotina na semana'), findsNothing);
 
-    final verEstadiaDia = find.byKey(ValueKey('relatorio-ver-estadia-2026-11-02'));
-    await tester.ensureVisible(verEstadiaDia);
-    await tester.pumpAndSettle();
-    expect(verEstadiaDia, findsOneWidget);
+    final dayCard = find.byKey(const ValueKey('relatorio-day-2026-11-02'));
+    expect(dayCard, findsOneWidget);
+    expect(find.text('02/11/2026'), findsWidgets);
+    expect(find.text('Temperatura elevada?'), findsOneWidget);
+    expect(find.text('Sim'), findsOneWidget);
+    expect(find.textContaining('Chegou às'), findsWidgets);
+    expect(find.textContaining('Saiu às'), findsWidgets);
 
-    await tester.tap(verEstadiaDia);
+    // Não expande: timeline só após tocar no card do dia.
+    expect(find.text('Chegada'), findsNothing);
+
+    await tester.tap(dayCard);
     await tester.pumpAndSettle();
+
     expect(
       find.byKey(ValueKey('stay-view-$sofiaId-2026-11-02')),
       findsOneWidget,
     );
-    expect(find.textContaining('incidente'), findsWidgets);
+    expect(find.text('Chegada'), findsOneWidget);
+    expect(find.text('Registrado por'), findsNothing);
   });
 }

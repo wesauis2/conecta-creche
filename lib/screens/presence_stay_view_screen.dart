@@ -15,6 +15,7 @@ import 'occurrence_form_screen.dart';
 import 'parecer_form_screen.dart';
 import 'presence_answer_detail_screen.dart';
 import 'stay_answers_edit_screen.dart';
+import 'stay_timeline.dart';
 
 /// Timeline da estadia de uma criança em um dia.
 ///
@@ -423,7 +424,6 @@ class _PresenceStayViewScreenState extends State<PresenceStayViewScreen> {
 
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final events = _buildEvents();
 
     return ListView(
       key: ValueKey('stay-view-${widget.childId}-${widget.dayKey}'),
@@ -467,99 +467,15 @@ class _PresenceStayViewScreenState extends State<PresenceStayViewScreen> {
             ),
           ),
         ],
-        if (events.isEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 24),
-            child: Text(
-              'Sem registro de presença neste dia.',
-              style: theme.textTheme.bodyMedium,
-            ),
-          )
-        else ...[
-          const SizedBox(height: 16),
-          for (var i = 0; i < events.length; i++)
-            _TimelineRow(
-              event: events[i],
-              isFirst: i == 0,
-              isLast: i == events.length - 1,
-              highlighted: events[i].recordId == widget.focusRecordId &&
-                  events[i].kind == _TimelineKind.arrival,
-              onAnswerTap: events[i].answer == null
-                  ? null
-                  : () => _openAnswerDetail(
-                        _recordById(events[i].recordId)!,
-                        events[i].answer!,
-                      ),
-            ),
-        ],
+        const SizedBox(height: 16),
+        StayTimeline(
+          records: _records,
+          answersByRecordId: _answersByRecordId,
+          focusRecordId: widget.focusRecordId,
+          onAnswerTap: _openAnswerDetail,
+        ),
       ],
     );
-  }
-
-  PresenceRecord? _recordById(String id) {
-    for (final record in _records) {
-      if (record.id == id) return record;
-    }
-    return null;
-  }
-
-  List<_TimelineEvent> _buildEvents() {
-    final events = <_TimelineEvent>[];
-    for (final record in _orderedRecords()) {
-      events.add(
-        _TimelineEvent(
-          kind: _TimelineKind.arrival,
-          at: record.arrivedAt,
-          recordId: record.id,
-          title: 'Chegada',
-          subtitle: PtBrDateTime.time(PresenceClock.asSaoPaulo(record.arrivedAt)),
-        ),
-      );
-      for (final answer in _answersByRecordId[record.id] ?? const []) {
-        final when = answer.recordedAt ?? answer.createdAt ?? record.arrivedAt;
-        final kindLabel = answer.isIncident ? 'Incidente' : 'Ocorrência';
-        final value = answer.displayValue.trim();
-        events.add(
-          _TimelineEvent(
-            kind: answer.isIncident
-                ? _TimelineKind.incident
-                : _TimelineKind.occurrence,
-            at: when,
-            recordId: record.id,
-            title: kindLabel,
-            subtitle: answer.questionSnapshot.prompt,
-            value: value.isEmpty ? null : value,
-            answer: answer,
-          ),
-        );
-      }
-      if (record.departedAt != null) {
-        events.add(
-          _TimelineEvent(
-            kind: _TimelineKind.departure,
-            at: record.departedAt!,
-            recordId: record.id,
-            title: 'Saída',
-            subtitle: PtBrDateTime.time(
-              PresenceClock.asSaoPaulo(record.departedAt!),
-            ),
-          ),
-        );
-      } else if (record.isOpen) {
-        events.add(
-          _TimelineEvent(
-            kind: _TimelineKind.open,
-            at: record.arrivedAt,
-            recordId: record.id,
-            title: 'Ainda na creche',
-            subtitle: 'Registro aberto',
-          ),
-        );
-      }
-    }
-    // Ordem por registro (já cronológico) + respostas ordenadas; sem
-    // reordenar globalmente para manter "ainda na creche" no fim do bloco.
-    return events;
   }
 
   List<PresenceRecord> _orderedRecords() {
@@ -582,157 +498,4 @@ class _PresenceStayViewScreenState extends State<PresenceStayViewScreen> {
         ChildDayPresenceStatus.present => 'Presente (ainda na creche)',
         ChildDayPresenceStatus.left => 'Saiu',
       };
-}
-
-enum _TimelineKind { arrival, departure, open, incident, occurrence }
-
-class _TimelineEvent {
-  const _TimelineEvent({
-    required this.kind,
-    required this.at,
-    required this.recordId,
-    required this.title,
-    required this.subtitle,
-    this.value,
-    this.answer,
-  });
-
-  final _TimelineKind kind;
-  final DateTime at;
-  final String recordId;
-  final String title;
-  final String subtitle;
-
-  /// Resposta legível (abaixo da pergunta), quando houver.
-  final String? value;
-  final PresenceAnswer? answer;
-}
-
-class _TimelineRow extends StatelessWidget {
-  const _TimelineRow({
-    required this.event,
-    required this.isFirst,
-    required this.isLast,
-    required this.highlighted,
-    this.onAnswerTap,
-  });
-
-  final _TimelineEvent event;
-  final bool isFirst;
-  final bool isLast;
-  final bool highlighted;
-  final VoidCallback? onAnswerTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final isIncident = event.kind == _TimelineKind.incident;
-    final tappable = onAnswerTap != null;
-
-    final icon = switch (event.kind) {
-      _TimelineKind.arrival => Icons.login,
-      _TimelineKind.departure => Icons.logout,
-      _TimelineKind.open => Icons.schedule,
-      _TimelineKind.incident => Icons.warning_amber_outlined,
-      _TimelineKind.occurrence => Icons.notes_outlined,
-    };
-    final iconColor = isIncident
-        ? scheme.error
-        : highlighted
-            ? scheme.primary
-            : scheme.onSurfaceVariant;
-
-    final timeLabel = PtBrDateTime.time(PresenceClock.asSaoPaulo(event.at));
-
-    final content = Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              width: 28,
-              child: Column(
-                children: [
-                  Expanded(
-                    child: Container(
-                      width: 2,
-                      color: isFirst
-                          ? Colors.transparent
-                          : scheme.outlineVariant,
-                    ),
-                  ),
-                  Icon(icon, size: 20, color: iconColor),
-                  Expanded(
-                    child: Container(
-                      width: 2,
-                      color: isLast
-                          ? Colors.transparent
-                          : scheme.outlineVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          timeLabel,
-                          style: theme.textTheme.labelLarge?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          event.title,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            color: isIncident ? scheme.error : null,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      event.subtitle,
-                      style: theme.textTheme.bodyLarge,
-                    ),
-                    if (event.value case final value?) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        value,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          fontWeight: FontWeight.w400,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-            if (tappable)
-              Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
-          ],
-        ),
-      ),
-    );
-
-    if (!tappable) {
-      return content;
-    }
-    return InkWell(
-      key: ValueKey('stay-event-${event.answer?.id ?? event.kind.name}'),
-      onTap: onAnswerTap,
-      borderRadius: BorderRadius.circular(8),
-      child: content,
-    );
-  }
 }

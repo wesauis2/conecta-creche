@@ -8,11 +8,10 @@ import '../presence/presence_record.dart';
 import '../presence/presence_repository.dart';
 import '../reports/report_aggregation.dart';
 import '../util/pt_br_datetime.dart';
-import 'presence_answer_detail_screen.dart';
 import 'presence_stay_view_screen.dart';
 
 /// Tab Relatórios do responsável: macro->micro só das crianças vinculadas.
-/// Ver CONTEXT.md "Relatórios do responsável".
+/// Cards e timeline alinhados à presença da gestão; sem "Registrado por".
 class RelatoriosScreen extends StatefulWidget {
   RelatoriosScreen({
     super.key,
@@ -50,13 +49,17 @@ class _ChildReportBundle {
 }
 
 class _RelatoriosScreenState extends State<RelatoriosScreen> {
-  late final ReportPeriod _period =
-      ReportPeriod.weekContaining(widget.now);
-  late final String _focusDayKey = PresenceClock.dayKeyFor(widget.now);
+  late DateTime _anchor = DateTime(
+    widget.now.year,
+    widget.now.month,
+    widget.now.day,
+  );
 
   bool _loading = true;
   String? _error;
   List<_ChildReportBundle> _bundles = const [];
+
+  ReportPeriod get _period => ReportPeriod.weekContaining(_anchor);
 
   @override
   void initState() {
@@ -82,9 +85,8 @@ class _RelatoriosScreenState extends State<RelatoriosScreen> {
         return;
       }
 
-      // Por criança vinculada (não listByDayKey): rules só permitem ao
-      // responsável ler presença das crianças em responsibleUids.
-      final dayKeys = _period.dayKeys.toSet();
+      final period = _period;
+      final dayKeys = period.dayKeys.toSet();
       final periodRecords = <PresenceRecord>[];
       for (final child in children) {
         final childRecords =
@@ -102,6 +104,7 @@ class _RelatoriosScreenState extends State<RelatoriosScreen> {
             await widget.presenceRepository.listAnswers(recordId: record.id);
       }
 
+      final todayKey = PresenceClock.dayKeyFor(widget.now);
       final bundles = <_ChildReportBundle>[];
       for (final child in children) {
         final childRecords = periodRecords
@@ -115,7 +118,7 @@ class _RelatoriosScreenState extends State<RelatoriosScreen> {
           _ChildReportBundle(
             child: child,
             today: summarizeChildDay(
-              dayKey: _focusDayKey,
+              dayKey: todayKey,
               records: childRecords,
               answersByRecordId: childAnswers,
             ),
@@ -140,13 +143,19 @@ class _RelatoriosScreenState extends State<RelatoriosScreen> {
     }
   }
 
+  void _shiftWeek(int deltaWeeks) {
+    setState(() {
+      _anchor = _anchor.add(Duration(days: 7 * deltaWeeks));
+    });
+    _reload();
+  }
+
   void _openChildDetail(_ChildReportBundle bundle) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (context) => _RelatorioChildDetailScreen(
           bundle: bundle,
           period: _period,
-          focusDayKey: _focusDayKey,
           presenceRepository: widget.presenceRepository,
         ),
       ),
@@ -172,10 +181,10 @@ class _RelatoriosScreenState extends State<RelatoriosScreen> {
   }
 
   Widget _buildBody(BuildContext context) {
-    if (_loading) {
+    if (_loading && _bundles.isEmpty && _error == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    if (_error != null) {
+    if (_error != null && _bundles.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -186,7 +195,7 @@ class _RelatoriosScreenState extends State<RelatoriosScreen> {
         ),
       );
     }
-    if (_bundles.isEmpty) {
+    if (!_loading && _bundles.isEmpty) {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(24),
@@ -200,29 +209,76 @@ class _RelatoriosScreenState extends State<RelatoriosScreen> {
       );
     }
 
-    return ListView(
-      key: const ValueKey('relatorios-list'),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+    final period = _period;
+    return Column(
       children: [
-        Text(
-          'Semana ${PtBrDateTime.dayKey(_period.startDayKey)} -> '
-          '${PtBrDateTime.dayKey(_period.endDayKey)}',
-          style: Theme.of(context).textTheme.titleSmall,
+        _WeekNavigator(
+          startDayKey: period.startDayKey,
+          endDayKey: period.endDayKey,
+          onPrevious: () => _shiftWeek(-1),
+          onNext: () => _shiftWeek(1),
         ),
-        const SizedBox(height: 4),
-        Text(
-          'Resumo de hoje (${PtBrDateTime.dayKey(_focusDayKey)})',
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
-        const SizedBox(height: 12),
-        for (final bundle in _bundles) ...[
-          _ChildMacroCard(
-            bundle: bundle,
-            onTap: () => _openChildDetail(bundle),
+        Expanded(
+          child: ListView(
+            key: const ValueKey('relatorios-list'),
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
+            children: [
+              for (final bundle in _bundles) ...[
+                _ChildMacroCard(
+                  bundle: bundle,
+                  onTap: () => _openChildDetail(bundle),
+                ),
+                const SizedBox(height: 10),
+              ],
+            ],
           ),
-          const SizedBox(height: 10),
-        ],
+        ),
       ],
+    );
+  }
+}
+
+class _WeekNavigator extends StatelessWidget {
+  const _WeekNavigator({
+    required this.startDayKey,
+    required this.endDayKey,
+    required this.onPrevious,
+    required this.onNext,
+  });
+
+  final String startDayKey;
+  final String endDayKey;
+  final VoidCallback onPrevious;
+  final VoidCallback onNext;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 4, 4, 4),
+      child: Row(
+        children: [
+          IconButton(
+            key: const ValueKey('relatorios-week-prev'),
+            onPressed: onPrevious,
+            tooltip: 'Semana anterior',
+            icon: const Icon(Icons.chevron_left),
+          ),
+          Expanded(
+            child: Text(
+              'Semana ${PtBrDateTime.dayKey(startDayKey)} até '
+              '${PtBrDateTime.dayKey(endDayKey)}',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+          IconButton(
+            key: const ValueKey('relatorios-week-next'),
+            onPressed: onNext,
+            tooltip: 'Próxima semana',
+            icon: const Icon(Icons.chevron_right),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -233,52 +289,119 @@ class _ChildMacroCard extends StatelessWidget {
   final _ChildReportBundle bundle;
   final VoidCallback onTap;
 
+  /// Dia mais recente da semana com incidente, se houver.
+  String? get _weekIncidentDayKey {
+    String? dayKey;
+    for (final record in bundle.periodRecords) {
+      final answers = bundle.answersByRecordId[record.id] ?? const [];
+      if (!answers.any((a) => a.isIncident)) {
+        continue;
+      }
+      if (dayKey == null || record.dayKey.compareTo(dayKey) > 0) {
+        dayKey = record.dayKey;
+      }
+    }
+    return dayKey;
+  }
+
+  String? get _arrivedTodayLabel {
+    final today = bundle.today;
+    if (today.status != ChildDayPresenceStatus.present &&
+        today.status != ChildDayPresenceStatus.left) {
+      return null;
+    }
+    if (today.records.isEmpty) {
+      return null;
+    }
+    final record = today.records.first;
+    return 'Chegou às ${PtBrDateTime.time(PresenceClock.asSaoPaulo(record.arrivedAt))}';
+  }
+
+  String? get _leftTodayLabel {
+    final today = bundle.today;
+    if (today.status != ChildDayPresenceStatus.left) {
+      return null;
+    }
+    PresenceRecord? closed;
+    for (final record in today.records) {
+      if (record.departedAt == null) {
+        continue;
+      }
+      if (closed == null ||
+          record.departedAt!.isAfter(closed.departedAt!)) {
+        closed = record;
+      }
+    }
+    final departedAt = closed?.departedAt;
+    if (departedAt == null) {
+      return null;
+    }
+    return 'Saiu às ${PtBrDateTime.time(PresenceClock.asSaoPaulo(departedAt))}';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final today = bundle.today;
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final incidentDay = _weekIncidentDayKey;
+    final arrived = _arrivedTodayLabel;
+    final left = _leftTodayLabel;
+    final lines = <String>[
+      if (incidentDay != null)
+        'Incidente em ${PtBrDateTime.dayKey(incidentDay)}',
+      ?arrived,
+      ?left,
+    ];
+
     return Material(
       key: ValueKey('relatorio-child-${bundle.child.id}'),
-      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
+      color: scheme.surface,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+          decoration: BoxDecoration(
+            border: Border.all(color: scheme.outlineVariant),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
                       bundle.child.name,
-                      style: theme.textTheme.titleMedium,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                  _WellbeingChip(wellbeing: today.wellbeing),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(
-                _statusLabel(today.status),
-                style: theme.textTheme.bodyMedium,
-              ),
-              if (today.hasIncident) ...[
-                const SizedBox(height: 4),
-                Text(
-                  today.incidentAnswers.length == 1
-                      ? '1 incidente hoje · toque para detalhar'
-                      : '${today.incidentAnswers.length} incidentes hoje · toque para detalhar',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.error,
-                    fontWeight: FontWeight.w600,
-                  ),
+                    for (final line in lines) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        line,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: line.startsWith('Incidente')
+                              ? scheme.error
+                              : scheme.onSurfaceVariant,
+                          fontWeight: line.startsWith('Incidente')
+                              ? FontWeight.w600
+                              : null,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-              ],
-              const SizedBox(height: 8),
-              _RoutineStrip(routine: bundle.routine),
+              ),
+              const SizedBox(width: 8),
+              _WellbeingChip(wellbeing: _weekWellbeing(bundle)),
+              Icon(
+                Icons.chevron_right,
+                color: scheme.onSurfaceVariant,
+              ),
             ],
           ),
         ),
@@ -287,54 +410,67 @@ class _ChildMacroCard extends StatelessWidget {
   }
 }
 
-class _RoutineStrip extends StatelessWidget {
-  const _RoutineStrip({required this.routine});
-
-  final RoutinePeriodStats routine;
-
-  @override
-  Widget build(BuildContext context) {
-    final arrival = routine.arrivalMedianMinutes;
-    final departure = routine.departureMedianMinutes;
-    final arrivalText =
-        arrival == null ? '-' : formatMinutesOfDay(arrival);
-    final departureText =
-        departure == null ? '-' : formatMinutesOfDay(departure);
-    final hasOutliers = routine.arrivalOutliers.isNotEmpty ||
-        routine.departureOutliers.isNotEmpty;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Rotina na semana · chegada $arrivalText · saída $departureText',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        if (hasOutliers)
-          Text(
-            _outlierSummary(routine),
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.tertiary,
-                ),
-          ),
-      ],
+/// Badge do card da lista: resume a semana (incidente > presença > ausente).
+ChildDayWellbeing _weekWellbeing(_ChildReportBundle bundle) {
+  var sawPresence = false;
+  var sawOpen = false;
+  for (final dayKey in {
+    for (final record in bundle.periodRecords) record.dayKey,
+  }) {
+    final summary = summarizeChildDay(
+      dayKey: dayKey,
+      records: bundle.periodRecords,
+      answersByRecordId: bundle.answersByRecordId,
     );
+    if (summary.hasIncident) {
+      return ChildDayWellbeing.incident;
+    }
+    if (summary.status == ChildDayPresenceStatus.present) {
+      sawOpen = true;
+      sawPresence = true;
+    } else if (summary.status == ChildDayPresenceStatus.left) {
+      sawPresence = true;
+    }
   }
+  if (!sawPresence) {
+    return ChildDayWellbeing.absent;
+  }
+  if (sawOpen) {
+    return ChildDayWellbeing.attention;
+  }
+  return ChildDayWellbeing.well;
+}
 
-  static String _outlierSummary(RoutinePeriodStats routine) {
-    final parts = <String>[];
-    if (routine.arrivalOutliers.isNotEmpty) {
-      parts.add(
-        '${routine.arrivalOutliers.length} chegada(s) fora do comum',
-      );
-    }
-    if (routine.departureOutliers.isNotEmpty) {
-      parts.add(
-        '${routine.departureOutliers.length} saída(s) fora do comum',
-      );
-    }
-    return parts.join(' · ');
+String? _arrivedLabel(ChildDaySummary summary) {
+  if (summary.status != ChildDayPresenceStatus.present &&
+      summary.status != ChildDayPresenceStatus.left) {
+    return null;
   }
+  if (summary.records.isEmpty) {
+    return null;
+  }
+  final record = summary.records.first;
+  return 'Chegou às ${PtBrDateTime.time(PresenceClock.asSaoPaulo(record.arrivedAt))}';
+}
+
+String? _leftLabel(ChildDaySummary summary) {
+  if (summary.status != ChildDayPresenceStatus.left) {
+    return null;
+  }
+  PresenceRecord? closed;
+  for (final record in summary.records) {
+    if (record.departedAt == null) {
+      continue;
+    }
+    if (closed == null || record.departedAt!.isAfter(closed.departedAt!)) {
+      closed = record;
+    }
+  }
+  final departedAt = closed?.departedAt;
+  if (departedAt == null) {
+    return null;
+  }
+  return 'Saiu às ${PtBrDateTime.time(PresenceClock.asSaoPaulo(departedAt))}';
 }
 
 class _WellbeingChip extends StatelessWidget {
@@ -347,7 +483,8 @@ class _WellbeingChip extends StatelessWidget {
     final (label, color) = switch (wellbeing) {
       ChildDayWellbeing.well => ('Bem', Colors.green.shade700),
       ChildDayWellbeing.attention => ('Atenção', Colors.orange.shade800),
-      ChildDayWellbeing.incident => ('Incidente', Theme.of(context).colorScheme.error),
+      ChildDayWellbeing.incident =>
+        ('Incidente', Theme.of(context).colorScheme.error),
       ChildDayWellbeing.absent => ('Ausente', Colors.blueGrey),
     };
     return Container(
@@ -364,76 +501,37 @@ class _WellbeingChip extends StatelessWidget {
   }
 }
 
-String _statusLabel(ChildDayPresenceStatus status) => switch (status) {
-      ChildDayPresenceStatus.absent => 'Ausente',
-      ChildDayPresenceStatus.present => 'Presente (ainda na creche)',
-      ChildDayPresenceStatus.left => 'Saiu',
-    };
-
-/// Dia em foco primeiro; demais em ordem cronológica inversa (mais recente).
-List<String> _detailDayOrder(List<String> dayKeys, String focusDayKey) {
-  final rest = dayKeys.where((k) => k != focusDayKey).toList().reversed;
-  return [focusDayKey, ...rest];
-}
-
 class _RelatorioChildDetailScreen extends StatelessWidget {
   const _RelatorioChildDetailScreen({
     required this.bundle,
     required this.period,
-    required this.focusDayKey,
     required this.presenceRepository,
   });
 
   final _ChildReportBundle bundle;
   final ReportPeriod period;
-  final String focusDayKey;
   final PresenceRepository presenceRepository;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final outlierArrivalIds =
-        bundle.routine.arrivalOutliers.map((o) => o.recordId).toSet();
-    final outlierDepartureIds =
-        bundle.routine.departureOutliers.map((o) => o.recordId).toSet();
-
     return Scaffold(
       appBar: AppBar(title: Text(bundle.child.name)),
       body: ListView(
         key: ValueKey('relatorio-detail-${bundle.child.id}'),
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
         children: [
-          Text(
-            'Semana ${PtBrDateTime.dayKey(period.startDayKey)} -> '
-            '${PtBrDateTime.dayKey(period.endDayKey)}',
-            style: theme.textTheme.titleSmall,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Acompanhamento somente leitura: toque nos dias e incidentes para detalhar.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 8),
-          _RoutineStrip(routine: bundle.routine),
-          const SizedBox(height: 16),
-          for (final dayKey in _detailDayOrder(period.dayKeys, focusDayKey)) ...[
-            _DayDetailSection(
+          for (final dayKey in period.dayKeys) ...[
+            _DaySummaryCard(
               dayKey: dayKey,
-              isFocus: dayKey == focusDayKey,
               child: bundle.child,
               summary: summarizeChildDay(
                 dayKey: dayKey,
                 records: bundle.periodRecords,
                 answersByRecordId: bundle.answersByRecordId,
               ),
-              answersByRecordId: bundle.answersByRecordId,
-              outlierArrivalIds: outlierArrivalIds,
-              outlierDepartureIds: outlierDepartureIds,
               presenceRepository: presenceRepository,
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
           ],
         ],
       ),
@@ -441,141 +539,26 @@ class _RelatorioChildDetailScreen extends StatelessWidget {
   }
 }
 
-class _DayDetailSection extends StatelessWidget {
-  const _DayDetailSection({
+class _DaySummaryCard extends StatelessWidget {
+  const _DaySummaryCard({
     required this.dayKey,
-    required this.isFocus,
     required this.child,
     required this.summary,
-    required this.answersByRecordId,
-    required this.outlierArrivalIds,
-    required this.outlierDepartureIds,
     required this.presenceRepository,
   });
 
   final String dayKey;
-  final bool isFocus;
   final Child child;
   final ChildDaySummary summary;
-  final Map<String, List<PresenceAnswer>> answersByRecordId;
-  final Set<String> outlierArrivalIds;
-  final Set<String> outlierDepartureIds;
   final PresenceRepository presenceRepository;
 
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: ExpansionTile(
-        key: ValueKey('relatorio-day-$dayKey'),
-        initiallyExpanded: isFocus || summary.hasIncident,
-        title: Row(
-          children: [
-            Expanded(
-              child: Text(
-                PtBrDateTime.dayKey(dayKey),
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: isFocus ? FontWeight.w700 : FontWeight.w500,
-                ),
-              ),
-            ),
-            _WellbeingChip(wellbeing: summary.wellbeing),
-          ],
-        ),
-        subtitle: Text(_statusLabel(summary.status)),
-        childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-        children: [
-          if (summary.records.isNotEmpty)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                key: ValueKey('relatorio-ver-estadia-$dayKey'),
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (context) => PresenceStayViewScreen(
-                        childId: child.id,
-                        childName: child.name,
-                        dayKey: dayKey,
-                        presenceRepository: presenceRepository,
-                      ),
-                    ),
-                  );
-                },
-                icon: const Icon(Icons.visibility_outlined, size: 18),
-                label: const Text('Ver estadia completa'),
-              ),
-            ),
-          if (summary.hasIncident)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Row(
-                children: [
-                  Icon(Icons.warning_amber_outlined,
-                      color: scheme.error, size: 18),
-                  const SizedBox(width: 6),
-                  Text(
-                    '${summary.incidentAnswers.length} incidente(s)',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: scheme.error,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          if (summary.records.isEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                'Sem registro neste dia.',
-                style: theme.textTheme.bodySmall,
-              ),
-            ),
-          for (final record in summary.records)
-            _RecordAnswersTile(
-              record: record,
-              childName: child.name,
-              answers: answersByRecordId[record.id] ?? const [],
-              arrivalOutlier: outlierArrivalIds.contains(record.id),
-              departureOutlier: outlierDepartureIds.contains(record.id),
-              presenceRepository: presenceRepository,
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _RecordAnswersTile extends StatelessWidget {
-  const _RecordAnswersTile({
-    required this.record,
-    required this.childName,
-    required this.answers,
-    required this.arrivalOutlier,
-    required this.departureOutlier,
-    required this.presenceRepository,
-  });
-
-  final PresenceRecord record;
-  final String childName;
-  final List<PresenceAnswer> answers;
-  final bool arrivalOutlier;
-  final bool departureOutlier;
-  final PresenceRepository presenceRepository;
-
-  void _openAnswer(BuildContext context, PresenceAnswer answer) {
+  void _openTimeline(BuildContext context) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (context) => PresenceAnswerDetailScreen(
-          answer: answer,
-          childName: childName,
-          dayKey: record.dayKey,
-          recordId: record.id,
-          childId: record.childId,
+        builder: (context) => PresenceStayViewScreen(
+          childId: child.id,
+          childName: child.name,
+          dayKey: dayKey,
           presenceRepository: presenceRepository,
           showRegisteredBy: false,
         ),
@@ -587,83 +570,105 @@ class _RecordAnswersTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final arrival = PtBrDateTime.time(
-      PresenceClock.asSaoPaulo(record.arrivedAt),
-    );
-    final departure = record.departedAt == null
-        ? '-'
-        : PtBrDateTime.time(PresenceClock.asSaoPaulo(record.departedAt!));
-    final incidents = answers.where((a) => a.isIncident).toList();
-    final routine = answers.where((a) => !a.isIncident).toList();
+    final arrived = _arrivedLabel(summary);
+    final left = _leftLabel(summary);
+    final incidents = summary.incidentAnswers;
+    final tinted = summary.hasIncident
+        ? Color.alphaBlend(
+            scheme.errorContainer.withValues(alpha: 0.35),
+            scheme.surface,
+          )
+        : scheme.surface;
 
-    return Card(
-      key: ValueKey('relatorio-record-${record.id}'),
-      margin: const EdgeInsets.only(top: 8),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Chegada $arrival · Saída $departure',
-              style: theme.textTheme.bodyMedium,
-            ),
-            if (arrivalOutlier)
-              Text(
-                'Chegada fora do comum nesta semana',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.tertiary,
-                ),
-              ),
-            if (departureOutlier)
-              Text(
-                'Saída fora do comum nesta semana',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.tertiary,
-                ),
-              ),
-            if (incidents.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(
-                'Incidentes',
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: scheme.error,
-                ),
-              ),
-              for (final answer in incidents)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  leading: Icon(
-                    Icons.warning_amber_outlined,
-                    color: scheme.error,
+    return Material(
+      key: ValueKey('relatorio-day-$dayKey'),
+      color: tinted,
+      borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => _openTimeline(context),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (summary.hasIncident)
+                Container(width: 5, color: scheme.error),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          if (summary.hasIncident) ...[
+                            Icon(
+                              Icons.warning_amber_outlined,
+                              color: scheme.error,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                          Expanded(
+                            child: Text(
+                              PtBrDateTime.dayKey(dayKey),
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          _WellbeingChip(wellbeing: summary.wellbeing),
+                        ],
+                      ),
+                      if (arrived != null) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          arrived,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                      if (left != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          left,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                      for (final answer in incidents) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          answer.questionSnapshot.prompt,
+                          style: theme.textTheme.bodyLarge,
+                        ),
+                        if (answer.displayValue.trim().isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            answer.displayValue.trim(),
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              fontWeight: FontWeight.w400,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ],
                   ),
-                  title: Text(answer.questionSnapshot.prompt),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _openAnswer(context, answer),
-                ),
-            ],
-            if (routine.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text('Ocorrências e saída', style: theme.textTheme.labelLarge),
-              for (final answer in routine)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  title: Text(answer.questionSnapshot.prompt),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _openAnswer(context, answer),
-                ),
-            ],
-            if (answers.isEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  'Sem ocorrências neste registro.',
-                  style: theme.textTheme.bodySmall,
                 ),
               ),
-          ],
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Icon(
+                  Icons.chevron_right,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
