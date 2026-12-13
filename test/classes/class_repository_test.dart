@@ -23,7 +23,6 @@ void main() {
 
       final id = await repository.createClass(
         year: 2026,
-        levelIds: const ['lvl-1'],
         room: 'Sala B',
         caregiverUids: const ['care-1'],
         childIds: [childId],
@@ -33,7 +32,6 @@ void main() {
       final doc = await firestore.collection('classes').doc(id).get();
       final data = doc.data()!;
       expect(data['year'], 2026);
-      expect(data['levelIds'], ['lvl-1']);
       expect(data['room'], 'Sala B');
       expect(data['caregiverUids'], ['care-1']);
       expect(data['childIds'], [childId]);

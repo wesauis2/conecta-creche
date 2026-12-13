@@ -1,5 +1,6 @@
 import 'package:conecta_creche/forms/form_question.dart';
 import 'package:conecta_creche/forms/form_question_repository.dart';
+import 'package:conecta_creche/levels/level_repository.dart';
 import 'package:conecta_creche/screens/form_questions_screen.dart';
 import 'package:conecta_creche/users/user_profile.dart';
 import 'package:conecta_creche/users/user_role.dart';
@@ -18,19 +19,24 @@ Widget _wrap(Widget child) => MaterialApp(home: child);
 void main() {
   late FakeFirebaseFirestore firestore;
   late FormQuestionRepository repository;
+  late LevelRepository levelRepository;
 
   setUp(() {
     firestore = FakeFirebaseFirestore();
     repository = FormQuestionRepository(firestore: firestore);
+    levelRepository = LevelRepository(firestore: firestore);
   });
+
+  FormQuestionsScreen _screen(UserProfile profile) => FormQuestionsScreen(
+        profile: profile,
+        formQuestionRepository: repository,
+        levelRepository: levelRepository,
+      );
 
   testWidgets('blocks access below gestão', (tester) async {
     await tester.pumpWidget(
       _wrap(
-        FormQuestionsScreen(
-          profile: _profile(UserRole.cuidador),
-          formQuestionRepository: repository,
-        ),
+        _screen(_profile(UserRole.cuidador)),
       ),
     );
     await tester.pumpAndSettle();
@@ -66,10 +72,7 @@ void main() {
 
     await tester.pumpWidget(
       _wrap(
-        FormQuestionsScreen(
-          profile: _profile(UserRole.gestao),
-          formQuestionRepository: repository,
-        ),
+        _screen(_profile(UserRole.gestao)),
       ),
     );
     await tester.pumpAndSettle();
@@ -98,10 +101,7 @@ void main() {
   testWidgets('gestão can create a question via dialog', (tester) async {
     await tester.pumpWidget(
       _wrap(
-        FormQuestionsScreen(
-          profile: _profile(UserRole.gestao),
-          formQuestionRepository: repository,
-        ),
+        _screen(_profile(UserRole.gestao)),
       ),
     );
     await tester.pumpAndSettle();

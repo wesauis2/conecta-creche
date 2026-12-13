@@ -2,13 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../classes/class_repository.dart';
 import '../classes/school_class.dart';
-import '../levels/level.dart';
-import '../levels/level_repository.dart';
 import '../presence/child.dart';
 import '../presence/child_repository.dart';
 import '../users/user_profile.dart';
 import '../users/user_repository.dart';
-import '../users/user_role.dart';
 
 /// CRUD de turmas (gestão+). Sala como texto opcional na v1.
 /// Ver CONTEXT.md "Turma".
@@ -17,14 +14,12 @@ class ClassesScreen extends StatelessWidget {
     super.key,
     required this.profile,
     required this.classRepository,
-    required this.levelRepository,
     required this.childRepository,
     required this.userRepository,
   });
 
   final UserProfile profile;
   final ClassRepository classRepository;
-  final LevelRepository levelRepository;
   final ChildRepository childRepository;
   final UserRepository userRepository;
 
@@ -36,7 +31,6 @@ class ClassesScreen extends StatelessWidget {
       context: context,
       builder: (context) => _ClassEditorDialog(
         initial: existing,
-        levelRepository: levelRepository,
         childRepository: childRepository,
         userRepository: userRepository,
       ),
@@ -49,7 +43,6 @@ class ClassesScreen extends StatelessWidget {
       if (existing == null) {
         await classRepository.createClass(
           year: result.year,
-          levelIds: result.levelIds,
           room: result.room,
           caregiverUids: result.caregiverUids,
           childIds: result.childIds,
@@ -60,7 +53,6 @@ class ClassesScreen extends StatelessWidget {
         await classRepository.updateClass(
           classId: existing.id,
           year: result.year,
-          levelIds: result.levelIds,
           room: result.room,
           clearRoom: result.room == null || result.room!.trim().isEmpty,
           caregiverUids: result.caregiverUids,
@@ -154,47 +146,33 @@ class ClassesScreen extends StatelessWidget {
             );
           }
 
-          return StreamBuilder<List<Level>>(
-            stream: levelRepository.watchLevels(),
-            builder: (context, levelsSnap) {
-              final levelsById = <String, Level>{
-                for (final level in levelsSnap.data ?? const <Level>[])
-                  level.id: level,
-              };
-
-              return ListView.separated(
-                padding: const EdgeInsets.fromLTRB(8, 8, 8, 88),
-                itemCount: classes.length,
-                separatorBuilder: (_, _) => const Divider(height: 1),
-                itemBuilder: (context, index) {
-                  final schoolClass = classes[index];
-                  final levelNames = schoolClass.levelIds
-                      .map((id) => levelsById[id]?.name ?? id)
-                      .join(', ');
-                  final subtitleParts = <String>[
-                    if (!schoolClass.active) 'Inativa',
-                    if (levelNames.isNotEmpty) levelNames,
-                    '${schoolClass.childIds.length} criança'
-                        '${schoolClass.childIds.length == 1 ? '' : 's'}',
-                    '${schoolClass.caregiverUids.length} cuidador'
-                        '${schoolClass.caregiverUids.length == 1 ? '' : 'es'}',
-                  ];
-                  return ListTile(
-                    title: Text(schoolClass.displayLabel),
-                    subtitle: Text(subtitleParts.join(' · ')),
-                    trailing: IconButton(
-                      tooltip: schoolClass.active ? 'Inativar' : 'Reativar',
-                      onPressed: () =>
-                          _setActive(context, schoolClass, !schoolClass.active),
-                      icon: Icon(
-                        schoolClass.active
-                            ? Icons.block_outlined
-                            : Icons.restore_outlined,
-                      ),
-                    ),
-                    onTap: () => _openEditor(context, existing: schoolClass),
-                  );
-                },
+          return ListView.separated(
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 88),
+            itemCount: classes.length,
+            separatorBuilder: (_, _) => const Divider(height: 1),
+            itemBuilder: (context, index) {
+              final schoolClass = classes[index];
+              final subtitleParts = <String>[
+                if (!schoolClass.active) 'Inativa',
+                '${schoolClass.childIds.length} criança'
+                    '${schoolClass.childIds.length == 1 ? '' : 's'}',
+                '${schoolClass.caregiverUids.length} cuidador'
+                    '${schoolClass.caregiverUids.length == 1 ? '' : 'es'}',
+              ];
+              return ListTile(
+                title: Text(schoolClass.displayLabel),
+                subtitle: Text(subtitleParts.join(' · ')),
+                trailing: IconButton(
+                  tooltip: schoolClass.active ? 'Inativar' : 'Reativar',
+                  onPressed: () =>
+                      _setActive(context, schoolClass, !schoolClass.active),
+                  icon: Icon(
+                    schoolClass.active
+                        ? Icons.block_outlined
+                        : Icons.restore_outlined,
+                  ),
+                ),
+                onTap: () => _openEditor(context, existing: schoolClass),
               );
             },
           );
@@ -207,7 +185,6 @@ class ClassesScreen extends StatelessWidget {
 class _ClassDraft {
   const _ClassDraft({
     required this.year,
-    required this.levelIds,
     required this.room,
     required this.caregiverUids,
     required this.childIds,
@@ -215,7 +192,6 @@ class _ClassDraft {
   });
 
   final int year;
-  final List<String> levelIds;
   final String? room;
   final List<String> caregiverUids;
   final List<String> childIds;
@@ -225,13 +201,11 @@ class _ClassDraft {
 class _ClassEditorDialog extends StatefulWidget {
   const _ClassEditorDialog({
     this.initial,
-    required this.levelRepository,
     required this.childRepository,
     required this.userRepository,
   });
 
   final SchoolClass? initial;
-  final LevelRepository levelRepository;
   final ChildRepository childRepository;
   final UserRepository userRepository;
 
@@ -242,7 +216,6 @@ class _ClassEditorDialog extends StatefulWidget {
 class _ClassEditorDialogState extends State<_ClassEditorDialog> {
   late final TextEditingController _yearController;
   late final TextEditingController _roomController;
-  late final Set<String> _levelIds;
   late final Set<String> _caregiverUids;
   late final Set<String> _childIds;
   late bool _active;
@@ -255,7 +228,6 @@ class _ClassEditorDialogState extends State<_ClassEditorDialog> {
       text: '${initial?.year ?? DateTime.now().year}',
     );
     _roomController = TextEditingController(text: initial?.room ?? '');
-    _levelIds = {...?initial?.levelIds};
     _caregiverUids = {...?initial?.caregiverUids};
     _childIds = {...?initial?.childIds};
     _active = initial?.active ?? true;
@@ -280,7 +252,6 @@ class _ClassEditorDialogState extends State<_ClassEditorDialog> {
     Navigator.of(context).pop(
       _ClassDraft(
         year: year,
-        levelIds: _levelIds.toList(growable: false),
         room: room.isEmpty ? null : room,
         caregiverUids: _caregiverUids.toList(growable: false),
         childIds: _childIds.toList(growable: false),
@@ -317,41 +288,6 @@ class _ClassEditorDialogState extends State<_ClassEditorDialog> {
                 title: const Text('Ativa'),
                 value: _active,
                 onChanged: (value) => setState(() => _active = value),
-              ),
-              const SizedBox(height: 8),
-              Text('Níveis', style: Theme.of(context).textTheme.titleSmall),
-              StreamBuilder<List<Level>>(
-                stream: widget.levelRepository.watchLevels(activeOnly: true),
-                builder: (context, snapshot) {
-                  final levels = snapshot.data ?? const <Level>[];
-                  if (levels.isEmpty) {
-                    return const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 8),
-                      child: Text('Cadastre níveis ativos primeiro.'),
-                    );
-                  }
-                  return Column(
-                    children: [
-                      for (final level in levels)
-                        CheckboxListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          value: _levelIds.contains(level.id),
-                          title: Text(level.name),
-                          controlAffinity: ListTileControlAffinity.leading,
-                          onChanged: (checked) {
-                            setState(() {
-                              if (checked == true) {
-                                _levelIds.add(level.id);
-                              } else {
-                                _levelIds.remove(level.id);
-                              }
-                            });
-                          },
-                        ),
-                    ],
-                  );
-                },
               ),
               const SizedBox(height: 8),
               Text('Cuidadores', style: Theme.of(context).textTheme.titleSmall),

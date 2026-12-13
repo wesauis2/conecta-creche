@@ -59,6 +59,17 @@ void main() {
       expect(docB.data()!['sortIndex'], 1);
     });
 
+    test('persists levelIds', () async {
+      final id = await repository.createQuestion(
+        prompt: 'Berço',
+        kind: FormQuestionKind.text,
+        levelIds: const ['l1', 'l2'],
+        createdBy: 'u1',
+      );
+      final doc = await firestore.collection('form_questions').doc(id).get();
+      expect(doc.data()!['levelIds'], ['l1', 'l2']);
+    });
+
     test('persists choice_other kind', () async {
       final id = await repository.createQuestion(
         prompt: 'Outro?',

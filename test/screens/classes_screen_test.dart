@@ -1,5 +1,4 @@
 import 'package:conecta_creche/classes/class_repository.dart';
-import 'package:conecta_creche/levels/level_repository.dart';
 import 'package:conecta_creche/presence/child_repository.dart';
 import 'package:conecta_creche/screens/classes_screen.dart';
 import 'package:conecta_creche/users/user_profile.dart';
@@ -20,14 +19,12 @@ Widget _wrap(Widget child) => MaterialApp(home: child);
 void main() {
   late FakeFirebaseFirestore firestore;
   late ClassRepository classRepository;
-  late LevelRepository levelRepository;
   late ChildRepository childRepository;
   late UserRepository userRepository;
 
   setUp(() {
     firestore = FakeFirebaseFirestore();
     classRepository = ClassRepository(firestore: firestore);
-    levelRepository = LevelRepository(firestore: firestore);
     childRepository = ChildRepository(firestore: firestore);
     userRepository = UserRepository(firestore: firestore);
   });
@@ -38,7 +35,6 @@ void main() {
         ClassesScreen(
           profile: _profile(UserRole.cuidador),
           classRepository: classRepository,
-          levelRepository: levelRepository,
           childRepository: childRepository,
           userRepository: userRepository,
         ),
@@ -64,7 +60,6 @@ void main() {
         ClassesScreen(
           profile: _profile(UserRole.gestao),
           classRepository: classRepository,
-          levelRepository: levelRepository,
           childRepository: childRepository,
           userRepository: userRepository,
         ),

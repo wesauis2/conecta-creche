@@ -1,5 +1,8 @@
+import '../classes/class_repository.dart';
 import '../presence/child.dart';
 import '../presence/child_repository.dart';
+import '../presence/presence_child_scope.dart';
+import 'mural_audience.dart';
 import '../presence/presence_answer.dart';
 import '../presence/presence_record.dart';
 import '../presence/presence_repository.dart';
@@ -177,12 +180,14 @@ class MuralFeedLoader {
     required this.notificationRepository,
     required this.childRepository,
     required this.presenceRepository,
+    required this.classRepository,
   });
 
   final MuralPostsRepository muralRepository;
   final NotificationsRepository notificationRepository;
   final ChildRepository childRepository;
   final PresenceRepository presenceRepository;
+  final ClassRepository classRepository;
 
   Future<List<MuralFeedItem>> load({
     required String uid,
@@ -195,9 +200,21 @@ class MuralFeedLoader {
     final now = asOf ?? DateTime.now();
     final includeUnreleased = role.canPublishMural;
 
-    final posts = includeUnreleased
+    var posts = includeUnreleased
         ? await muralRepository.watchPosts(includeUnreleased: true, asOf: now).first
         : await muralRepository.listVisiblePosts(asOf: now, pageSize: 500);
+
+    final audience = await _postAudience(uid: uid, role: role);
+    posts = posts
+        .where(
+          (post) => canViewMuralPost(
+            viewerRole: role,
+            postClassIds: post.classIds,
+            viewerCaregiverClassIds: audience.caregiverClassIds,
+            viewerResponsibleChildClassIds: audience.responsibleChildClassIds,
+          ),
+        )
+        .toList(growable: false);
 
     final notifications =
         await notificationRepository.listForUser(uid, asOf: now);
@@ -230,6 +247,45 @@ class MuralFeedLoader {
       });
     }
     return page.take(pageSize).toList(growable: false);
+  }
+
+  Future<({Set<String> caregiverClassIds, Set<String> responsibleChildClassIds})>
+      _postAudience({
+    required String uid,
+    required UserRole role,
+  }) async {
+    final classes = await classRepository.listClasses(activeOnly: true);
+    final classRecords = classes
+        .map(
+          (schoolClass) => (
+            id: schoolClass.id,
+            caregiverUids: schoolClass.caregiverUids,
+            active: schoolClass.active,
+          ),
+        )
+        .toList(growable: false);
+
+    var caregiverClassIds = <String>{};
+    if (role.canOperatePresence && !role.canPublishMural) {
+      caregiverClassIds = classIdsForCaregiver(
+        caregiverUid: uid,
+        classes: classRecords,
+      );
+    }
+
+    var responsibleChildClassIds = <String>{};
+    if (role == UserRole.responsavel) {
+      final children = await childRepository.listChildrenForResponsible(uid);
+      responsibleChildClassIds = {
+        for (final child in children)
+          if (child.classId != null && child.classId!.isNotEmpty) child.classId!,
+      };
+    }
+
+    return (
+      caregiverClassIds: caregiverClassIds,
+      responsibleChildClassIds: responsibleChildClassIds,
+    );
   }
 
   Future<List<MuralFeedPresence>> _presenceForChildren(

@@ -70,6 +70,20 @@ void main() {
       expect(data['location'], 'Parque');
       expect(data['scheduleText'], '9h às 11h');
     });
+
+    test('persists classIds', () async {
+      final id = await repository.createPost(
+        title: 'Turma A',
+        body: 'Só uma turma',
+        kind: MuralPostKind.comunicado,
+        createdBy: 'uid-gestao',
+        classIds: const ['cls-a', 'cls-b'],
+      );
+
+      final data =
+          (await firestore.collection('mural_posts').doc(id).get()).data()!;
+      expect(data['classIds'], ['cls-a', 'cls-b']);
+    });
   });
 
   group('updatePost', () {

@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
 import '../fcm/notification_dispatch_service.dart';
+import 'mural_audience.dart';
 import 'mural_post.dart';
 
 /// Contrato do mural (timeline por efetividade). Ver CONTEXT.md "Mural".
@@ -18,6 +19,7 @@ abstract class MuralPostsRepository {
     bool requiresNotification = false,
     String? location,
     String? scheduleText,
+    List<String> classIds = const [],
   });
 
   Future<void> updatePost({
@@ -33,6 +35,7 @@ abstract class MuralPostsRepository {
     String? scheduleText,
     bool clearLocation = false,
     bool clearScheduleText = false,
+    List<String>? classIds,
   });
 
   Stream<List<MuralPost>> watchVisiblePosts({DateTime? asOf});
@@ -78,6 +81,7 @@ class MuralRepository implements MuralPostsRepository {
     bool requiresNotification = false,
     String? location,
     String? scheduleText,
+    List<String> classIds = const [],
   }) async {
     final now = DateTime.now().toUtc();
     final released = releasedAt ?? now;
@@ -95,6 +99,7 @@ class MuralRepository implements MuralPostsRepository {
       'releasedAt': Timestamp.fromDate(released),
       'effectiveAt': Timestamp.fromDate(effective),
       'requiresNotification': requiresNotification,
+      'classIds': classIds,
     };
     if (location != null && location.trim().isNotEmpty) {
       payload['location'] = location.trim();
@@ -108,6 +113,10 @@ class MuralRepository implements MuralPostsRepository {
     final dispatch = _notificationDispatch;
     if (dispatch != null && requiresNotification) {
       try {
+        List<String>? recipientUids;
+        if (classIds.isNotEmpty) {
+          recipientUids = await _muralNotificationRecipients(classIds);
+        }
         await dispatch.dispatchMuralPost(
           postId: docRef.id,
           title: title,
@@ -115,6 +124,7 @@ class MuralRepository implements MuralPostsRepository {
           effectiveAt: effective,
           requiresNotification: true,
           asOf: now,
+          recipientUids: recipientUids,
         );
       } on Object catch (error) {
         debugPrint('Mural: disparo de notificação falhou: $error');
@@ -139,6 +149,7 @@ class MuralRepository implements MuralPostsRepository {
     String? scheduleText,
     bool clearLocation = false,
     bool clearScheduleText = false,
+    List<String>? classIds,
   }) async {
     final fields = <String, dynamic>{
       'updatedAt': FieldValue.serverTimestamp(),
@@ -166,7 +177,46 @@ class MuralRepository implements MuralPostsRepository {
     } else if (scheduleText != null) {
       fields['scheduleText'] = scheduleText;
     }
+    if (classIds != null) {
+      fields['classIds'] = classIds;
+    }
     await _posts.doc(postId).update(fields);
+  }
+
+  Future<List<String>?> _muralNotificationRecipients(
+    List<String> postClassIds,
+  ) async {
+    final classesSnap = await _firestore.collection('classes').get();
+    final childrenSnap = await _firestore.collection('children').get();
+
+    final classes = classesSnap.docs.map(
+      (doc) => (
+        id: doc.id,
+        caregiverUids: _stringList(doc.data()['caregiverUids']),
+        active: doc.data()['active'] as bool? ?? true,
+      ),
+    );
+    final children = childrenSnap.docs.map(
+      (doc) => (
+        classId: doc.data()['classId'] as String?,
+        responsibleUids: _stringList(doc.data()['responsibleUids']),
+        active: doc.data()['active'] as bool? ?? true,
+      ),
+    );
+
+    final recipients = muralNotificationRecipientUids(
+      postClassIds: postClassIds,
+      classes: classes,
+      children: children,
+    );
+    return recipients?.toList(growable: false);
+  }
+
+  List<String> _stringList(dynamic raw) {
+    if (raw is List) {
+      return raw.whereType<String>().toList(growable: false);
+    }
+    return const <String>[];
   }
 
   /// Timeline ao vivo: só itens com `releasedAt <= asOf`, ordenados por
@@ -288,6 +338,7 @@ class MemoryMuralRepository implements MuralPostsRepository {
     bool requiresNotification = false,
     String? location,
     String? scheduleText,
+    List<String> classIds = const [],
   }) async {
     final now = DateTime.now();
     final released = releasedAt ?? now;
@@ -308,6 +359,7 @@ class MemoryMuralRepository implements MuralPostsRepository {
         updatedBy: createdBy,
         location: location,
         scheduleText: scheduleText,
+        classIds: classIds,
       ),
     );
     _notify();
@@ -328,6 +380,7 @@ class MemoryMuralRepository implements MuralPostsRepository {
     String? scheduleText,
     bool clearLocation = false,
     bool clearScheduleText = false,
+    List<String>? classIds,
   }) async {
     final index = _posts.indexWhere((p) => p.id == postId);
     if (index < 0) return;
@@ -348,6 +401,7 @@ class MemoryMuralRepository implements MuralPostsRepository {
       location: clearLocation ? null : (location ?? current.location),
       scheduleText:
           clearScheduleText ? null : (scheduleText ?? current.scheduleText),
+      classIds: classIds ?? current.classIds,
     );
     _notify();
   }

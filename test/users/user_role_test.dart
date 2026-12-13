@@ -10,8 +10,8 @@ void main() {
     });
 
     test('is false below cuidador', () {
-      expect(UserRole.responsavel.canOperatePresence, isFalse);
       expect(UserRole.convidado.canOperatePresence, isFalse);
+      expect(UserRole.responsavel.canOperatePresence, isFalse);
     });
   });
 
@@ -22,9 +22,9 @@ void main() {
     });
 
     test('is false below gestao', () {
-      expect(UserRole.cuidador.canInactivateChild, isFalse);
-      expect(UserRole.responsavel.canInactivateChild, isFalse);
       expect(UserRole.convidado.canInactivateChild, isFalse);
+      expect(UserRole.responsavel.canInactivateChild, isFalse);
+      expect(UserRole.cuidador.canInactivateChild, isFalse);
     });
   });
 
@@ -35,9 +35,9 @@ void main() {
     });
 
     test('is false below gestao', () {
-      expect(UserRole.cuidador.canConfigureForms, isFalse);
-      expect(UserRole.responsavel.canConfigureForms, isFalse);
       expect(UserRole.convidado.canConfigureForms, isFalse);
+      expect(UserRole.responsavel.canConfigureForms, isFalse);
+      expect(UserRole.cuidador.canConfigureForms, isFalse);
     });
   });
 
@@ -48,9 +48,9 @@ void main() {
     });
 
     test('is false below gestao', () {
-      expect(UserRole.cuidador.canManageLevelsAndClasses, isFalse);
-      expect(UserRole.responsavel.canManageLevelsAndClasses, isFalse);
       expect(UserRole.convidado.canManageLevelsAndClasses, isFalse);
+      expect(UserRole.responsavel.canManageLevelsAndClasses, isFalse);
+      expect(UserRole.cuidador.canManageLevelsAndClasses, isFalse);
     });
   });
 
@@ -61,9 +61,9 @@ void main() {
     });
 
     test('is false below gestao', () {
-      expect(UserRole.cuidador.canPublishMural, isFalse);
-      expect(UserRole.responsavel.canPublishMural, isFalse);
       expect(UserRole.convidado.canPublishMural, isFalse);
+      expect(UserRole.responsavel.canPublishMural, isFalse);
+      expect(UserRole.cuidador.canPublishMural, isFalse);
     });
   });
 
@@ -73,10 +73,10 @@ void main() {
     });
 
     test('is false for every other role', () {
-      expect(UserRole.gestao.canAdminPresence, isFalse);
-      expect(UserRole.cuidador.canAdminPresence, isFalse);
-      expect(UserRole.responsavel.canAdminPresence, isFalse);
       expect(UserRole.convidado.canAdminPresence, isFalse);
+      expect(UserRole.responsavel.canAdminPresence, isFalse);
+      expect(UserRole.cuidador.canAdminPresence, isFalse);
+      expect(UserRole.gestao.canAdminPresence, isFalse);
     });
   });
 
@@ -86,7 +86,6 @@ void main() {
         matchesManagedUserFilter(
           userRole: UserRole.responsavel,
           filter: UserRole.responsavel,
-          viewerRole: UserRole.gestao,
         ),
         isTrue,
       );
@@ -94,37 +93,30 @@ void main() {
         matchesManagedUserFilter(
           userRole: UserRole.cuidador,
           filter: UserRole.responsavel,
-          viewerRole: UserRole.gestao,
         ),
         isFalse,
       );
     });
 
-    test('admin viewer also sees admins in any filter', () {
+    test('admins only match the Admin filter', () {
       expect(
         matchesManagedUserFilter(
           userRole: UserRole.admin,
-          filter: UserRole.responsavel,
-          viewerRole: UserRole.admin,
+          filter: UserRole.admin,
         ),
         isTrue,
       );
       expect(
         matchesManagedUserFilter(
           userRole: UserRole.admin,
-          filter: UserRole.cuidador,
-          viewerRole: UserRole.admin,
+          filter: UserRole.responsavel,
         ),
-        isTrue,
+        isFalse,
       );
-    });
-
-    test('non-admin viewer does not see admins outside Admin filter', () {
       expect(
         matchesManagedUserFilter(
           userRole: UserRole.admin,
-          filter: UserRole.responsavel,
-          viewerRole: UserRole.gestao,
+          filter: UserRole.convidado,
         ),
         isFalse,
       );

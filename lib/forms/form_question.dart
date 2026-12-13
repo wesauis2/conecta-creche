@@ -175,6 +175,7 @@ class FormQuestion {
     required this.sortIndex,
     required this.active,
     this.seedKey,
+    this.levelIds = const <String>[],
     this.createdAt,
     this.updatedAt,
     this.createdBy,
@@ -193,6 +194,9 @@ class FormQuestion {
   /// Chave estável do pacote default de perguntas seed.
   /// Idempotência do seed sem `--replace`.
   final String? seedKey;
+
+  /// Níveis-alvo (vazio = todos os níveis).
+  final List<String> levelIds;
   final DateTime? createdAt;
   final DateTime? updatedAt;
   final String? createdBy;
@@ -206,6 +210,17 @@ class FormQuestion {
         'options': options.map((o) => o.toMap()).toList(),
         'defaultOptionId': defaultOptionId,
       };
+
+  /// True se a pergunta vale para a criança no nível [childLevelId].
+  bool appliesToLevel(String? childLevelId) {
+    if (levelIds.isEmpty) {
+      return true;
+    }
+    if (childLevelId == null || childLevelId.isEmpty) {
+      return false;
+    }
+    return levelIds.contains(childLevelId);
+  }
 
   /// True se a pergunta entra na view filtrada do cuidador.
   bool matchesCaregiverView(FormCaregiverViewFilter filter) {
@@ -242,6 +257,13 @@ class FormQuestion {
             ? Map<String, dynamic>.from(flagsRaw)
             : null;
 
+    List<String> stringList(dynamic raw) {
+      if (raw is List) {
+        return raw.whereType<String>().toList(growable: false);
+      }
+      return const <String>[];
+    }
+
     return FormQuestion(
       id: id,
       prompt: data['prompt'] as String? ?? '',
@@ -252,6 +274,7 @@ class FormQuestion {
       sortIndex: (data['sortIndex'] as num?)?.toInt() ?? 0,
       active: data['active'] as bool? ?? true,
       seedKey: data['seedKey'] as String?,
+      levelIds: stringList(data['levelIds']),
       createdAt: _readDateTime(data['createdAt']),
       updatedAt: _readDateTime(data['updatedAt']),
       createdBy: data['createdBy'] as String?,

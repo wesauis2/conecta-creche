@@ -115,7 +115,7 @@ void main() {
     expect(find.byIcon(Icons.link), findsNothing);
   });
 
-  testWidgets('admin listing responsáveis also sees themselves', (tester) async {
+  testWidgets('admin listing responsáveis does not include admins', (tester) async {
     final admin = _profile(UserRole.admin);
     await _seedUser(
       firestore,
@@ -145,6 +145,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Maria Responsável'), findsOneWidget);
+    expect(find.text('Admin Debug'), findsNothing);
+
+    await tester.tap(find.text('Admin'));
+    await tester.pumpAndSettle();
     expect(find.text('Admin Debug'), findsOneWidget);
   });
 
@@ -178,5 +182,36 @@ void main() {
 
     expect(find.text('Maria Responsável'), findsOneWidget);
     expect(find.text('Admin Debug'), findsNothing);
+  });
+
+  testWidgets('admin listing convidados does not include admins', (tester) async {
+    final admin = _profile(UserRole.admin);
+    await _seedUser(
+      firestore,
+      uid: admin.uid,
+      role: UserRole.admin,
+      displayName: 'Admin Debug',
+    );
+    await _seedUser(
+      firestore,
+      uid: 'guest-1',
+      role: UserRole.convidado,
+      displayName: 'Pendente',
+    );
+
+    await tester.pumpWidget(
+      _wrap(
+        UsersScreen(
+          profile: admin,
+          userRepository: userRepository,
+          childRepository: childRepository,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pendente'), findsOneWidget);
+    expect(find.text('Admin Debug'), findsNothing);
+    expect(find.byIcon(Icons.manage_accounts_outlined), findsNothing);
   });
 }

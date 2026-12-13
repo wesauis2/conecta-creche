@@ -777,7 +777,6 @@ class _SelectResponsiblesDialogState extends State<_SelectResponsiblesDialog> {
                         (user) => matchesManagedUserFilter(
                           userRole: user.role,
                           filter: UserRole.responsavel,
-                          viewerRole: widget.viewerRole,
                         ),
                       )
                       .where((user) {

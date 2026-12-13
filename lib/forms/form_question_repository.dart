@@ -22,6 +22,7 @@ class FormQuestionRepository {
     int? sortIndex,
     bool active = true,
     String? seedKey,
+    List<String> levelIds = const [],
   }) async {
     final now = FieldValue.serverTimestamp();
     final resolvedSort = sortIndex ?? await _nextSortIndex();
@@ -33,6 +34,7 @@ class FormQuestionRepository {
       'flags': flags.toMap(),
       'sortIndex': resolvedSort,
       'active': active,
+      'levelIds': levelIds,
       if (seedKey != null) 'seedKey': seedKey,
       'createdAt': now,
       'updatedAt': now,
@@ -69,6 +71,7 @@ class FormQuestionRepository {
     bool? active,
     String? seedKey,
     bool clearSeedKey = false,
+    List<String>? levelIds,
   }) async {
     final fields = <String, dynamic>{
       'updatedAt': FieldValue.serverTimestamp(),
@@ -101,6 +104,9 @@ class FormQuestionRepository {
       fields['seedKey'] = null;
     } else if (seedKey != null) {
       fields['seedKey'] = seedKey;
+    }
+    if (levelIds != null) {
+      fields['levelIds'] = levelIds;
     }
     await _questions.doc(questionId).update(fields);
   }

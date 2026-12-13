@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../forms/form_media_answer.dart';
 import '../forms/form_question.dart';
 import '../forms/form_question_repository.dart';
+import '../levels/level.dart';
+import '../levels/level_repository.dart';
 import '../users/user_profile.dart';
 
 /// Gestão+ configura a lista única de perguntas (ordem DnD, badges, filtros
@@ -12,10 +14,12 @@ class FormQuestionsScreen extends StatefulWidget {
     super.key,
     required this.profile,
     required this.formQuestionRepository,
+    required this.levelRepository,
   });
 
   final UserProfile profile;
   final FormQuestionRepository formQuestionRepository;
+  final LevelRepository levelRepository;
 
   @override
   State<FormQuestionsScreen> createState() => _FormQuestionsScreenState();
@@ -59,7 +63,10 @@ class _FormQuestionsScreenState extends State<FormQuestionsScreen> {
   Future<void> _openEditor({FormQuestion? existing}) async {
     final result = await showDialog<_QuestionDraft>(
       context: context,
-      builder: (context) => _QuestionEditorDialog(initial: existing),
+      builder: (context) => _QuestionEditorDialog(
+        initial: existing,
+        levelRepository: widget.levelRepository,
+      ),
     );
     if (result == null || !mounted) {
       return;
@@ -74,6 +81,7 @@ class _FormQuestionsScreenState extends State<FormQuestionsScreen> {
           defaultOptionId: result.defaultOptionId,
           flags: result.flags,
           active: result.active,
+          levelIds: result.levelIds,
           createdBy: widget.profile.uid,
         );
       } else {
@@ -86,6 +94,7 @@ class _FormQuestionsScreenState extends State<FormQuestionsScreen> {
           clearDefaultOptionId: result.defaultOptionId == null,
           flags: result.flags,
           active: result.active,
+          levelIds: result.levelIds,
           updatedBy: widget.profile.uid,
         );
       }
@@ -254,6 +263,9 @@ class _QuestionTile extends StatelessWidget {
       if (question.flags.oculta) 'Oculta',
       if (question.flags.duranteDia) 'Durante o dia',
       if (question.flags.saida) 'Saída',
+      if (question.levelIds.isNotEmpty)
+        '${question.levelIds.length} nível'
+        '${question.levelIds.length == 1 ? '' : 'is'}',
       if (!question.active) 'Inativa',
     ];
 
@@ -301,6 +313,7 @@ class _QuestionDraft {
     required this.defaultOptionId,
     required this.flags,
     required this.active,
+    required this.levelIds,
   });
 
   final String prompt;
@@ -309,12 +322,17 @@ class _QuestionDraft {
   final String? defaultOptionId;
   final FormQuestionFlags flags;
   final bool active;
+  final List<String> levelIds;
 }
 
 class _QuestionEditorDialog extends StatefulWidget {
-  const _QuestionEditorDialog({this.initial});
+  const _QuestionEditorDialog({
+    this.initial,
+    required this.levelRepository,
+  });
 
   final FormQuestion? initial;
+  final LevelRepository levelRepository;
 
   @override
   State<_QuestionEditorDialog> createState() => _QuestionEditorDialogState();
@@ -327,6 +345,7 @@ class _QuestionEditorDialogState extends State<_QuestionEditorDialog> {
   late FormQuestionFlags _flags;
   late bool _active;
   String? _defaultOptionId;
+  late final Set<String> _levelIds;
 
   bool get _needsOptions =>
       _kind == FormQuestionKind.choice || _kind == FormQuestionKind.choiceOther;
@@ -345,6 +364,7 @@ class _QuestionEditorDialogState extends State<_QuestionEditorDialog> {
     _flags = initial?.flags ?? const FormQuestionFlags(saida: true);
     _active = initial?.active ?? true;
     _defaultOptionId = initial?.defaultOptionId;
+    _levelIds = {...?initial?.levelIds};
   }
 
   @override
@@ -390,6 +410,7 @@ class _QuestionEditorDialogState extends State<_QuestionEditorDialog> {
         defaultOptionId: defaultId,
         flags: _flags,
         active: _active,
+        levelIds: _levelIds.toList(growable: false),
       ),
     );
   }
@@ -487,6 +508,45 @@ class _QuestionEditorDialogState extends State<_QuestionEditorDialog> {
                   ),
                 ],
               ],
+              const SizedBox(height: 8),
+              Text('Níveis', style: Theme.of(context).textTheme.titleSmall),
+              Text(
+                'Nenhum selecionado = todos os níveis.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              StreamBuilder<List<Level>>(
+                stream: widget.levelRepository.watchLevels(activeOnly: true),
+                builder: (context, snapshot) {
+                  final levels = snapshot.data ?? const <Level>[];
+                  if (levels.isEmpty) {
+                    return const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8),
+                      child: Text('Cadastre níveis ativos primeiro.'),
+                    );
+                  }
+                  return Column(
+                    children: [
+                      for (final level in levels)
+                        CheckboxListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          value: _levelIds.contains(level.id),
+                          title: Text(level.name),
+                          controlAffinity: ListTileControlAffinity.leading,
+                          onChanged: (checked) {
+                            setState(() {
+                              if (checked == true) {
+                                _levelIds.add(level.id);
+                              } else {
+                                _levelIds.remove(level.id);
+                              }
+                            });
+                          },
+                        ),
+                    ],
+                  );
+                },
+              ),
               const SizedBox(height: 8),
               _flagSwitch(
                 label: 'Durante o dia',

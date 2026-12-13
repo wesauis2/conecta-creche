@@ -139,6 +139,7 @@ class _HomeShellState extends State<HomeShell> {
         builder: (context) => FormQuestionsScreen(
           profile: profile,
           formQuestionRepository: widget.formQuestionRepository,
+          levelRepository: widget.levelRepository,
         ),
       ),
     );
@@ -163,7 +164,6 @@ class _HomeShellState extends State<HomeShell> {
         builder: (context) => ClassesScreen(
           profile: profile,
           classRepository: widget.classRepository,
-          levelRepository: widget.levelRepository,
           childRepository: widget.childRepository,
           userRepository: widget.userRepository,
         ),
@@ -184,6 +184,7 @@ class _HomeShellState extends State<HomeShell> {
           childRepository: widget.childRepository,
           presenceRepository: widget.presenceRepository,
           formQuestionRepository: widget.formQuestionRepository,
+          classRepository: widget.classRepository,
           userRepository: widget.userRepository,
         );
       case ShellModule.mural:
@@ -202,6 +203,7 @@ class _HomeShellState extends State<HomeShell> {
           userRepository: widget.userRepository,
           childRepository: widget.childRepository,
           presenceRepository: widget.presenceRepository,
+          classRepository: widget.classRepository,
           mostrarAppBar: true,
           saudacao: greeting,
           podePublicar: profile.role.canPublishMural,

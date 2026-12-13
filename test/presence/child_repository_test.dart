@@ -78,7 +78,6 @@ void main() {
       );
       await firestore.collection('classes').doc('cls-1').set({
         'year': 2026,
-        'levelIds': <String>[],
         'childIds': <String>[],
         'caregiverUids': <String>[],
         'active': true,

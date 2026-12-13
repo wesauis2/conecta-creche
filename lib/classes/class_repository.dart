@@ -18,14 +18,12 @@ class ClassRepository {
   Future<String> createClass({
     required int year,
     required String createdBy,
-    List<String> levelIds = const [],
     String? room,
     List<String> caregiverUids = const [],
     List<String> childIds = const [],
     bool active = true,
   }) async {
     final now = FieldValue.serverTimestamp();
-    final uniqueLevels = <String>{...levelIds}.toList(growable: false);
     final uniqueCaregivers =
         <String>{...caregiverUids}.toList(growable: false);
     final uniqueChildren = <String>{...childIds}.toList(growable: false);
@@ -35,7 +33,6 @@ class ClassRepository {
     final batch = _firestore.batch();
     batch.set(docRef, {
       'year': year,
-      'levelIds': uniqueLevels,
       'room': (roomTrimmed == null || roomTrimmed.isEmpty) ? null : roomTrimmed,
       'caregiverUids': uniqueCaregivers,
       'childIds': uniqueChildren,
@@ -64,7 +61,6 @@ class ClassRepository {
     required String classId,
     required String updatedBy,
     int? year,
-    List<String>? levelIds,
     String? room,
     bool clearRoom = false,
     List<String>? caregiverUids,
@@ -78,9 +74,6 @@ class ClassRepository {
     };
     if (year != null) {
       fields['year'] = year;
-    }
-    if (levelIds != null) {
-      fields['levelIds'] = <String>{...levelIds}.toList(growable: false);
     }
     if (clearRoom) {
       fields['room'] = null;

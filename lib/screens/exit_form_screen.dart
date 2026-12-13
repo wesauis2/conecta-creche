@@ -19,6 +19,7 @@ class ExitFormScreen extends StatefulWidget {
     required this.profile,
     required this.recordId,
     required this.childName,
+    this.childLevelId,
     required this.formQuestionRepository,
     required this.presenceRepository,
   });
@@ -26,6 +27,7 @@ class ExitFormScreen extends StatefulWidget {
   final UserProfile profile;
   final String recordId;
   final String childName;
+  final String? childLevelId;
   final FormQuestionRepository formQuestionRepository;
   final PresenceRepository presenceRepository;
 
@@ -73,7 +75,7 @@ class _ExitFormScreenState extends State<ExitFormScreen> {
       // Prefill required saida choice defaults (always selected -> always saved).
       // Optional stays empty until the caregiver expands and answers.
       for (final q in questions) {
-        if (!q.flags.saida) {
+        if (!q.flags.saida || !q.appliesToLevel(widget.childLevelId)) {
           continue;
         }
         if (_answerFor(answers, q.id) != null) {
@@ -139,7 +141,12 @@ class _ExitFormScreenState extends State<ExitFormScreen> {
   List<FormQuestion> get _requiredSaida {
     final all = _questions ?? const <FormQuestion>[];
     return all
-        .where((q) => q.flags.saida && !q.flags.optional)
+        .where(
+          (q) =>
+              q.flags.saida &&
+              !q.flags.optional &&
+              q.appliesToLevel(widget.childLevelId),
+        )
         .toList()
       ..sort((a, b) => a.sortIndex.compareTo(b.sortIndex));
   }
@@ -147,7 +154,12 @@ class _ExitFormScreenState extends State<ExitFormScreen> {
   List<FormQuestion> get _optionalSaida {
     final all = _questions ?? const <FormQuestion>[];
     return all
-        .where((q) => q.flags.saida && q.flags.optional)
+        .where(
+          (q) =>
+              q.flags.saida &&
+              q.flags.optional &&
+              q.appliesToLevel(widget.childLevelId),
+        )
         .toList()
       ..sort((a, b) => a.sortIndex.compareTo(b.sortIndex));
   }

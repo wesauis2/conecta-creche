@@ -18,6 +18,7 @@ class OccurrenceFormScreen extends StatefulWidget {
     required this.profile,
     required this.recordId,
     required this.childName,
+    this.childLevelId,
     required this.formQuestionRepository,
     required this.presenceRepository,
   });
@@ -25,6 +26,7 @@ class OccurrenceFormScreen extends StatefulWidget {
   final UserProfile profile;
   final String recordId;
   final String childName;
+  final String? childLevelId;
   final FormQuestionRepository formQuestionRepository;
   final PresenceRepository presenceRepository;
 
@@ -309,7 +311,9 @@ class _OccurrenceFormScreenState extends State<OccurrenceFormScreen> {
             return const Center(child: CircularProgressIndicator());
           }
 
-          final all = snapshot.data!;
+          final all = snapshot.data!
+              .where((q) => q.appliesToLevel(widget.childLevelId))
+              .toList();
           final shortList = all
               .where(
                 (q) =>

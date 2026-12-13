@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../classes/class_repository.dart';
 import '../mural/app_notification.dart';
 import '../mural/mural_feed.dart';
 import '../mural/mural_post.dart';
@@ -28,6 +29,7 @@ class MuralScreen extends StatefulWidget {
     this.userRepository,
     this.childRepository,
     this.presenceRepository,
+    this.classRepository,
     this.podePublicar = false,
     this.mostrarAppBar = true,
     this.saudacao,
@@ -41,6 +43,7 @@ class MuralScreen extends StatefulWidget {
   final UserRepository? userRepository;
   final ChildRepository? childRepository;
   final PresenceRepository? presenceRepository;
+  final ClassRepository? classRepository;
   final bool podePublicar;
   final bool mostrarAppBar;
   final String? saudacao;
@@ -70,11 +73,16 @@ class _MuralScreenState extends State<MuralScreen> {
     if (notifications == null || children == null || presence == null) {
       return null;
     }
+    final classes = widget.classRepository;
+    if (classes == null) {
+      return null;
+    }
     return MuralFeedLoader(
       muralRepository: widget.repository,
       notificationRepository: notifications,
       childRepository: children,
       presenceRepository: presence,
+      classRepository: classes,
     );
   }
 
@@ -264,6 +272,7 @@ class _MuralScreenState extends State<MuralScreen> {
         builder: (_) => MuralPostFormScreen(
           repository: widget.repository,
           authorUid: widget.authorUid,
+          classRepository: widget.classRepository,
           existing: existing,
         ),
       ),

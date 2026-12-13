@@ -43,12 +43,10 @@ class _UsersScreenState extends State<UsersScreen> {
 
   List<UserProfile> _filterUsers(List<UserProfile> users) {
     final query = _searchQuery.trim().toLowerCase();
-    final viewerRole = widget.profile.role;
     return users.where((user) {
       if (!matchesManagedUserFilter(
         userRole: user.role,
         filter: _selectedFilter,
-        viewerRole: viewerRole,
       )) {
         return false;
       }
@@ -82,41 +80,56 @@ class _UsersScreenState extends State<UsersScreen> {
     final selected = await showModalBottomSheet<UserRole>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (context) {
+        final maxHeight = MediaQuery.sizeOf(context).height * 0.55;
         return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
-                child: Text(
-                  'Alterar acesso',
-                  style: Theme.of(context).textTheme.titleLarge,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: maxHeight),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+                  child: Text(
+                    'Alterar acesso',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-                child: Text(
-                  target.displayName?.trim().isNotEmpty == true
-                      ? target.displayName!
-                      : (target.email ?? target.uid),
-                  style: Theme.of(context).textTheme.bodyMedium,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                  child: Text(
+                    target.displayName?.trim().isNotEmpty == true
+                        ? target.displayName!
+                        : (target.email ?? target.uid),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
                 ),
-              ),
-              for (final role in assignable)
-                ListTile(
-                  title: Text(role.label),
-                  trailing: role == target.role
-                      ? Icon(
-                          Icons.check,
-                          color: Theme.of(context).colorScheme.primary,
-                        )
-                      : null,
-                  onTap: () => Navigator.of(context).pop(role),
+                Flexible(
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: assignable.length,
+                    itemBuilder: (context, index) {
+                      final role = assignable[index];
+                      return ListTile(
+                        title: Text(role.label),
+                        trailing: role == target.role
+                            ? Icon(
+                                Icons.check,
+                                color: Theme.of(context).colorScheme.primary,
+                              )
+                            : null,
+                        onTap: () => Navigator.of(context).pop(role),
+                      );
+                    },
+                  ),
                 ),
-              const SizedBox(height: 8),
-            ],
+                const SizedBox(height: 8),
+              ],
+            ),
           ),
         );
       },
@@ -304,9 +317,9 @@ class _UsersScreenState extends State<UsersScreen> {
                 }
 
                 return ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 24),
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
                   itemCount: filtered.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1),
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
                   itemBuilder: (context, index) {
                     final user = filtered[index];
                     final isSelf = user.uid == widget.profile.uid;
@@ -314,48 +327,87 @@ class _UsersScreenState extends State<UsersScreen> {
                         widget.profile.role.canManage(user.role);
                     final canLinkChildren =
                         user.role == UserRole.responsavel;
+                    final name = user.displayName?.trim().isNotEmpty == true
+                        ? user.displayName!.trim()
+                        : (user.email ?? user.uid);
+                    final email = user.email?.trim();
+                    final photoUrl = user.photoUrl;
 
-                    return ListTile(
-                      leading: CircleAvatar(
-                        backgroundImage: user.photoUrl != null
-                            ? NetworkImage(user.photoUrl!)
-                            : null,
-                        child: user.photoUrl == null
-                            ? Text(_initials(user))
-                            : null,
-                      ),
-                      title: Text(
-                        user.displayName?.trim().isNotEmpty == true
-                            ? user.displayName!
-                            : (user.email ?? user.uid),
-                      ),
-                      subtitle: Text(user.email ?? user.uid),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Chip(
-                            label: Text(user.role.filterLabel),
-                            visualDensity: VisualDensity.compact,
+                    return Material(
+                      color: Theme.of(context).colorScheme.surface,
+                      borderRadius: BorderRadius.circular(12),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: canEdit ? () => _changeRole(user) : null,
+                        child: Container(
+                          padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+                          decoration: BoxDecoration(
+                            border: Border.all(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .outlineVariant,
+                            ),
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                          if (canLinkChildren) ...[
-                            const SizedBox(width: 4),
-                            IconButton(
-                              tooltip: 'Crianças vinculadas',
-                              onPressed: () => _editLinkedChildren(user),
-                              icon: const Icon(Icons.link),
-                            ),
-                          ],
-                          if (canEdit) ...[
-                            const SizedBox(width: 4),
-                            IconButton(
-                              tooltip: 'Alterar acesso',
-                              onPressed: () => _changeRole(user),
-                              icon: const Icon(Icons.manage_accounts_outlined),
-                            ),
-                          ],
-                        ],
+                          child: Row(
+                            children: [
+                              CircleAvatar(
+                                radius: 20,
+                                backgroundImage: photoUrl != null
+                                    ? NetworkImage(photoUrl)
+                                    : null,
+                                child: photoUrl == null
+                                    ? Text(
+                                        _initials(user),
+                                        style: const TextStyle(fontSize: 12),
+                                      )
+                                    : null,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyLarge
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                    ),
+                                    if (email != null &&
+                                        email.isNotEmpty &&
+                                        email != name)
+                                      Text(
+                                        email,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
+                                            ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              if (canLinkChildren)
+                                IconButton(
+                                  tooltip: 'Crianças vinculadas',
+                                  onPressed: () => _editLinkedChildren(user),
+                                  icon: const Icon(Icons.link),
+                                ),
+                            ],
+                          ),
+                        ),
                       ),
-                      onTap: canEdit ? () => _changeRole(user) : null,
                     );
                   },
                 );

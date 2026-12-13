@@ -49,6 +49,7 @@ class MuralPost {
     this.updatedBy,
     this.location,
     this.scheduleText,
+    this.classIds = const <String>[],
   });
 
   final String id;
@@ -71,6 +72,9 @@ class MuralPost {
   final String? location;
   final String? scheduleText;
 
+  /// Turmas-alvo (vazio = todas).
+  final List<String> classIds;
+
   bool isReleased({DateTime? asOf}) {
     final now = asOf ?? DateTime.now();
     return !releasedAt.isAfter(now);
@@ -81,6 +85,13 @@ class MuralPost {
         _readDate(data['createdAt']) ??
         DateTime.fromMillisecondsSinceEpoch(0);
     final effective = _readDate(data['effectiveAt']) ?? released;
+
+    List<String> stringList(dynamic raw) {
+      if (raw is List) {
+        return raw.whereType<String>().toList(growable: false);
+      }
+      return const <String>[];
+    }
 
     return MuralPost(
       id: id,
@@ -96,6 +107,7 @@ class MuralPost {
       updatedBy: data['updatedBy'] as String?,
       location: data['location'] as String?,
       scheduleText: data['scheduleText'] as String?,
+      classIds: stringList(data['classIds']),
     );
   }
 

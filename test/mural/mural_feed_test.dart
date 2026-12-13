@@ -1,3 +1,4 @@
+import 'package:conecta_creche/classes/class_repository.dart';
 import 'package:conecta_creche/forms/form_question.dart';
 import 'package:conecta_creche/mural/app_notification.dart';
 import 'package:conecta_creche/mural/mural_feed.dart';
@@ -93,6 +94,7 @@ void main() {
     late NotificationRepository notificationRepository;
     late ChildRepository childRepository;
     late PresenceRepository presenceRepository;
+    late ClassRepository classRepository;
     late MuralFeedLoader loader;
 
     setUp(() {
@@ -101,11 +103,13 @@ void main() {
       notificationRepository = NotificationRepository(firestore: firestore);
       childRepository = ChildRepository(firestore: firestore);
       presenceRepository = PresenceRepository(firestore: firestore);
+      classRepository = ClassRepository(firestore: firestore);
       loader = MuralFeedLoader(
         muralRepository: muralRepository,
         notificationRepository: notificationRepository,
         childRepository: childRepository,
         presenceRepository: presenceRepository,
+        classRepository: classRepository,
       );
     });
 

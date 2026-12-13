@@ -72,15 +72,10 @@ enum UserRole {
   ];
 }
 
-/// Filtro de listagens de usuários: o papel pedido, e - se quem vê é admin -
-/// também os admins (para o próprio admin aparecer no resultado).
+/// Filtro de listagens de usuários: só o papel do chip selecionado.
 bool matchesManagedUserFilter({
   required UserRole userRole,
   required UserRole filter,
-  required UserRole viewerRole,
 }) {
-  if (userRole == filter) {
-    return true;
-  }
-  return viewerRole == UserRole.admin && userRole == UserRole.admin;
+  return userRole == filter;
 }

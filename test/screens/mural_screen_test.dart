@@ -1,3 +1,4 @@
+import 'package:conecta_creche/classes/class_repository.dart';
 import 'package:conecta_creche/mural/app_notification.dart';
 import 'package:conecta_creche/mural/mural_post.dart';
 import 'package:conecta_creche/mural/mural_read.dart';
@@ -207,6 +208,7 @@ void main() {
     final notifications = NotificationRepository(firestore: firestore);
     final children = ChildRepository(firestore: firestore);
     final presence = PresenceRepository(firestore: firestore);
+    final classes = ClassRepository(firestore: firestore);
     final notifId = await notifications.createNotification(
       title: 'Push do mural',
       body: 'Abra o comunicado',
@@ -226,6 +228,7 @@ void main() {
           muralReadsRepository: readsRepository,
           childRepository: children,
           presenceRepository: presence,
+          classRepository: classes,
         ),
       ),
     );

@@ -31,6 +31,7 @@ class PresenceStayViewScreen extends StatefulWidget {
     super.key,
     required this.childId,
     required this.childName,
+    this.childLevelId,
     required this.dayKey,
     required this.presenceRepository,
     this.focusRecordId,
@@ -43,6 +44,7 @@ class PresenceStayViewScreen extends StatefulWidget {
 
   final String childId;
   final String childName;
+  final String? childLevelId;
   final String dayKey;
   final PresenceRepository presenceRepository;
 
@@ -164,6 +166,7 @@ class _PresenceStayViewScreenState extends State<PresenceStayViewScreen> {
           profile: profile,
           recordId: record.id,
           childName: widget.childName,
+          childLevelId: widget.childLevelId,
           formQuestionRepository: forms,
           presenceRepository: widget.presenceRepository,
         ),
@@ -216,6 +219,7 @@ class _PresenceStayViewScreenState extends State<PresenceStayViewScreen> {
             profile: profile,
             recordId: record.id,
             childName: widget.childName,
+            childLevelId: widget.childLevelId,
             formQuestionRepository: widget.formQuestionRepository!,
             presenceRepository: widget.presenceRepository,
           ),

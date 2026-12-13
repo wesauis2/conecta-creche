@@ -7,7 +7,6 @@ class SchoolClass {
   const SchoolClass({
     required this.id,
     required this.year,
-    required this.levelIds,
     this.room,
     required this.caregiverUids,
     required this.childIds,
@@ -20,7 +19,6 @@ class SchoolClass {
 
   final String id;
   final int year;
-  final List<String> levelIds;
 
   /// Identificação livre da sala (texto opcional).
   final String? room;
@@ -54,7 +52,6 @@ class SchoolClass {
     return SchoolClass(
       id: id,
       year: (data['year'] as num?)?.toInt() ?? DateTime.now().year,
-      levelIds: stringList(data['levelIds']),
       room: (roomTrimmed == null || roomTrimmed.isEmpty) ? null : roomTrimmed,
       caregiverUids: stringList(data['caregiverUids']),
       childIds: stringList(data['childIds']),

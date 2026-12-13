@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../classes/class_repository.dart';
+import '../classes/school_class.dart';
 import '../presence/child.dart';
 import '../presence/child_repository.dart';
+import '../presence/presence_child_scope.dart';
 import '../presence/presence_clock.dart';
 import '../presence/presence_open_guard.dart';
 import '../presence/presence_record.dart';
@@ -19,12 +22,14 @@ class PresenceArrivalScreen extends StatefulWidget {
     required this.childRepository,
     required this.presenceRepository,
     required this.dayKey,
+    this.classRepository,
   });
 
   final UserProfile profile;
   final ChildRepository childRepository;
   final PresenceRepository presenceRepository;
   final String dayKey;
+  final ClassRepository? classRepository;
 
   @override
   State<PresenceArrivalScreen> createState() => _PresenceArrivalScreenState();
@@ -35,6 +40,38 @@ class _PresenceArrivalScreenState extends State<PresenceArrivalScreen> {
       widget.childRepository.watchChildren(activeOnly: true);
   late final Stream<List<PresenceRecord>> _recordsStream =
       widget.presenceRepository.watchByDayKey(dayKey: widget.dayKey);
+
+  bool get _scopesChildrenByClass =>
+      !widget.profile.role.canInactivateChild &&
+      widget.classRepository != null;
+
+  List<Child> _visibleChildren(
+    List<Child> children,
+    Set<String> viewerClassIds,
+  ) {
+    return children
+        .where(
+          (child) => isChildVisibleInPresence(
+            viewerRole: widget.profile.role,
+            viewerClassIds: viewerClassIds,
+            childClassId: child.classId,
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  Set<String> _viewerClassIds(List<SchoolClass> classes) {
+    return classIdsForCaregiver(
+      caregiverUid: widget.profile.uid,
+      classes: classes.map(
+        (schoolClass) => (
+          id: schoolClass.id,
+          caregiverUids: schoolClass.caregiverUids,
+          active: schoolClass.active,
+        ),
+      ),
+    );
+  }
 
   Future<void> _registerArrival(Child child) async {
     final confirmed = await showDialog<bool>(
@@ -118,10 +155,38 @@ class _PresenceArrivalScreenState extends State<PresenceArrivalScreen> {
           if (!childrenSnapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
-          final children = [...childrenSnapshot.data!]
+          final allChildren = [...childrenSnapshot.data!]
             ..sort((a, b) => a.name.compareTo(b.name));
 
-          return StreamBuilder<List<PresenceRecord>>(
+          if (_scopesChildrenByClass) {
+            return StreamBuilder<List<SchoolClass>>(
+              stream: widget.classRepository!.watchClasses(activeOnly: true),
+              builder: (context, classesSnapshot) {
+                if (classesSnapshot.hasError) {
+                  return const Center(
+                    child: Text('Não foi possível carregar as turmas.'),
+                  );
+                }
+                if (!classesSnapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final children = _visibleChildren(
+                  allChildren,
+                  _viewerClassIds(classesSnapshot.data!),
+                );
+                return _arrivalList(children);
+              },
+            );
+          }
+
+          return _arrivalList(allChildren);
+        },
+      ),
+    );
+  }
+
+  Widget _arrivalList(List<Child> children) {
+    return StreamBuilder<List<PresenceRecord>>(
             stream: _recordsStream,
             builder: (context, recordsSnapshot) {
               if (recordsSnapshot.hasError) {
@@ -208,8 +273,5 @@ class _PresenceArrivalScreenState extends State<PresenceArrivalScreen> {
               );
             },
           );
-        },
-      ),
-    );
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../classes/class_repository.dart';
 import '../forms/form_question_repository.dart';
 import '../presence/child_repository.dart';
 import '../presence/presence_repository.dart';
@@ -26,6 +27,7 @@ class PresenceHomeBody extends StatelessWidget {
     required this.profile,
     required this.childRepository,
     required this.presenceRepository,
+    this.classRepository,
     this.formQuestionRepository,
     this.userRepository,
     this.appBarActions = const [],
@@ -34,6 +36,7 @@ class PresenceHomeBody extends StatelessWidget {
   final UserProfile profile;
   final ChildRepository childRepository;
   final PresenceRepository presenceRepository;
+  final ClassRepository? classRepository;
   final FormQuestionRepository? formQuestionRepository;
   final UserRepository? userRepository;
   final List<Widget> appBarActions;
@@ -55,6 +58,7 @@ class PresenceHomeBody extends StatelessWidget {
         profile: profile,
         childRepository: childRepository,
         presenceRepository: presenceRepository,
+        classRepository: classRepository,
         formQuestionRepository: formQuestionRepository,
         userRepository: userRepository,
         appBarLeadingActions: appBarActions,

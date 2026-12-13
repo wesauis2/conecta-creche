@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../classes/class_repository.dart';
+import '../classes/school_class.dart';
 import '../mural/mural_post.dart';
 import '../mural/mural_repository.dart';
 import '../presence/presence_clock.dart';
@@ -11,11 +13,13 @@ class MuralPostFormScreen extends StatefulWidget {
     super.key,
     required this.repository,
     required this.authorUid,
+    this.classRepository,
     this.existing,
   });
 
   final MuralPostsRepository repository;
   final String authorUid;
+  final ClassRepository? classRepository;
   final MuralPost? existing;
 
   @override
@@ -35,6 +39,7 @@ class _MuralPostFormScreenState extends State<MuralPostFormScreen> {
   bool _sameEffective = true;
   bool _requiresNotification = false;
   bool _salvando = false;
+  late final Set<String> _classIds;
 
   @override
   void initState() {
@@ -52,6 +57,7 @@ class _MuralPostFormScreenState extends State<MuralPostFormScreen> {
     _sameEffective = existing == null ||
         existing.effectiveAt.isAtSameMomentAs(existing.releasedAt);
     _requiresNotification = existing?.requiresNotification ?? false;
+    _classIds = {...?existing?.classIds};
   }
 
   @override
@@ -122,6 +128,7 @@ class _MuralPostFormScreenState extends State<MuralPostFormScreen> {
           requiresNotification: _requiresNotification,
           location: location.isEmpty ? null : location,
           scheduleText: schedule.isEmpty ? null : schedule,
+          classIds: _classIds.toList(growable: false),
         );
       } else {
         await widget.repository.updatePost(
@@ -137,6 +144,7 @@ class _MuralPostFormScreenState extends State<MuralPostFormScreen> {
           scheduleText: schedule.isEmpty ? null : schedule,
           clearLocation: location.isEmpty && existing.location != null,
           clearScheduleText: schedule.isEmpty && existing.scheduleText != null,
+          classIds: _classIds.toList(growable: false),
         );
       }
       if (!mounted) return;
@@ -222,6 +230,54 @@ class _MuralPostFormScreenState extends State<MuralPostFormScreen> {
                 border: OutlineInputBorder(),
               ),
             ),
+            const SizedBox(height: 16),
+            Text(
+              'Turmas',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            Text(
+              'Nenhuma selecionada = todas as turmas.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            if (widget.classRepository == null)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: Text('Repositório de turmas indisponível.'),
+              )
+            else
+              StreamBuilder<List<SchoolClass>>(
+                stream: widget.classRepository!.watchClasses(activeOnly: true),
+                builder: (context, snapshot) {
+                  final classes = snapshot.data ?? const <SchoolClass>[];
+                  if (classes.isEmpty) {
+                    return const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8),
+                      child: Text('Nenhuma turma ativa cadastrada.'),
+                    );
+                  }
+                  return Column(
+                    children: [
+                      for (final schoolClass in classes)
+                        CheckboxListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          value: _classIds.contains(schoolClass.id),
+                          title: Text(schoolClass.displayLabel),
+                          controlAffinity: ListTileControlAffinity.leading,
+                          onChanged: (checked) {
+                            setState(() {
+                              if (checked == true) {
+                                _classIds.add(schoolClass.id);
+                              } else {
+                                _classIds.remove(schoolClass.id);
+                              }
+                            });
+                          },
+                        ),
+                    ],
+                  );
+                },
+              ),
             const SizedBox(height: 24),
             ListTile(
               contentPadding: EdgeInsets.zero,

@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import '../classes/class_repository.dart';
+import '../classes/school_class.dart';
 import '../forms/form_question_repository.dart';
 import '../presence/child.dart';
+import '../presence/presence_child_scope.dart';
 import '../presence/child_repository.dart';
 import '../presence/parecer.dart';
 import '../presence/presence_answer.dart';
@@ -57,6 +60,7 @@ class PresenceDayScreen extends StatefulWidget {
     required this.profile,
     required this.childRepository,
     required this.presenceRepository,
+    this.classRepository,
     this.formQuestionRepository,
     this.userRepository,
     this.appBarLeadingActions = const [],
@@ -66,6 +70,9 @@ class PresenceDayScreen extends StatefulWidget {
   final UserProfile profile;
   final ChildRepository childRepository;
   final PresenceRepository presenceRepository;
+
+  /// Turmas do cuidador para filtrar crianças visíveis (gestão vê todas).
+  final ClassRepository? classRepository;
 
   /// Needed to render configurable questions for ocorrências during the day.
   /// Optional so older call sites/tests keep compiling; without it the
@@ -90,6 +97,38 @@ class _PresenceDayScreenState extends State<PresenceDayScreen> {
       widget.childRepository.watchChildren(activeOnly: true);
   late final Stream<List<PresenceRecord>> _recordsStream =
       widget.presenceRepository.watchByDayKey(dayKey: widget.dayKey);
+
+  bool get _scopesChildrenByClass =>
+      !widget.profile.role.canInactivateChild &&
+      widget.classRepository != null;
+
+  List<Child> _visibleChildren(
+    List<Child> children,
+    Set<String> viewerClassIds,
+  ) {
+    return children
+        .where(
+          (child) => isChildVisibleInPresence(
+            viewerRole: widget.profile.role,
+            viewerClassIds: viewerClassIds,
+            childClassId: child.classId,
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  Set<String> _viewerClassIds(List<SchoolClass> classes) {
+    return classIdsForCaregiver(
+      caregiverUid: widget.profile.uid,
+      classes: classes.map(
+        (schoolClass) => (
+          id: schoolClass.id,
+          caregiverUids: schoolClass.caregiverUids,
+          active: schoolClass.active,
+        ),
+      ),
+    );
+  }
 
   List<_PresenceRow> _buildRows(
     List<Child> children,
@@ -176,6 +215,7 @@ class _PresenceDayScreenState extends State<PresenceDayScreen> {
         builder: (context) => PresenceStayViewScreen(
           childId: child.id,
           childName: child.name,
+          childLevelId: child.levelId,
           dayKey: widget.dayKey,
           presenceRepository: widget.presenceRepository,
           focusRecordId: focusRecordId,
@@ -236,6 +276,7 @@ class _PresenceDayScreenState extends State<PresenceDayScreen> {
               profile: widget.profile,
               recordId: open.id,
               childName: child.name,
+              childLevelId: child.levelId,
               formQuestionRepository: widget.formQuestionRepository!,
               presenceRepository: widget.presenceRepository,
             ),
@@ -428,6 +469,7 @@ class _PresenceDayScreenState extends State<PresenceDayScreen> {
             profile: widget.profile,
             recordId: open.id,
             childName: child.name,
+            childLevelId: child.levelId,
             formQuestionRepository: widget.formQuestionRepository!,
             presenceRepository: widget.presenceRepository,
           ),
@@ -656,8 +698,41 @@ class _PresenceDayScreenState extends State<PresenceDayScreen> {
                   return const Center(child: CircularProgressIndicator());
                 }
 
-                final children = childrenSnapshot.data!;
-                return StreamBuilder<List<PresenceRecord>>(
+                final allChildren = childrenSnapshot.data!;
+                if (_scopesChildrenByClass) {
+                  return StreamBuilder<List<SchoolClass>>(
+                    stream: widget.classRepository!.watchClasses(
+                      activeOnly: true,
+                    ),
+                    builder: (context, classesSnapshot) {
+                      if (classesSnapshot.hasError) {
+                        return _errorMessage(
+                          context,
+                          'Não foi possível carregar as turmas.',
+                        );
+                      }
+                      if (!classesSnapshot.hasData) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+                      final visible = _visibleChildren(
+                        allChildren,
+                        _viewerClassIds(classesSnapshot.data!),
+                      );
+                      return _presenceRecordsBody(visible);
+                    },
+                  );
+                }
+                return _presenceRecordsBody(allChildren);
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _presenceRecordsBody(List<Child> children) {
+    return StreamBuilder<List<PresenceRecord>>(
                   stream: _recordsStream,
                   builder: (context, recordsSnapshot) {
                     if (recordsSnapshot.hasError) {
@@ -733,12 +808,6 @@ class _PresenceDayScreenState extends State<PresenceDayScreen> {
                     );
                   },
                 );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
   }
 
   Widget _errorMessage(BuildContext context, String message) => Center(

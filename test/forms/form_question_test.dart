@@ -62,6 +62,33 @@ void main() {
     });
   });
 
+  group('FormQuestion.appliesToLevel', () {
+    FormQuestion q({List<String> levelIds = const []}) {
+      return FormQuestion(
+        id: 'q1',
+        prompt: 'P?',
+        kind: FormQuestionKind.choice,
+        options: const [],
+        flags: const FormQuestionFlags(),
+        sortIndex: 0,
+        active: true,
+        levelIds: levelIds,
+      );
+    }
+
+    test('empty levelIds applies to any child level', () {
+      expect(q().appliesToLevel(null), isTrue);
+      expect(q().appliesToLevel('lvl-a'), isTrue);
+    });
+
+    test('restricted levelIds require matching child level', () {
+      expect(q(levelIds: ['lvl-a']).appliesToLevel('lvl-a'), isTrue);
+      expect(q(levelIds: ['lvl-a']).appliesToLevel('lvl-b'), isFalse);
+      expect(q(levelIds: ['lvl-a']).appliesToLevel(null), isFalse);
+      expect(q(levelIds: ['lvl-a']).appliesToLevel(''), isFalse);
+    });
+  });
+
   group('FormQuestion.matchesCaregiverView', () {
     FormQuestion q({
       bool duranteDia = false,
@@ -168,6 +195,15 @@ void main() {
       expect(question.active, isTrue);
       expect(question.createdBy, 'uid-1');
       expect(question.updatedBy, 'uid-2');
+    });
+
+    test('maps levelIds from firestore', () {
+      final question = FormQuestion.fromFirestore('fq-levels', {
+        'prompt': 'Sono',
+        'kind': 'text',
+        'levelIds': <String>['l1', 'l2'],
+      });
+      expect(question.levelIds, ['l1', 'l2']);
     });
 
     test('defaults active true, empty options, zero sortIndex', () {

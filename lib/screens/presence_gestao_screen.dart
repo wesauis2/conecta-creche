@@ -281,6 +281,7 @@ class _PresenceGestaoScreenState extends State<PresenceGestaoScreen> {
         builder: (context) => PresenceStayViewScreen(
           childId: child.id,
           childName: child.name,
+          childLevelId: child.levelId,
           dayKey: _selectedDayKey,
           presenceRepository: widget.presenceRepository,
           focusRecordId: record.id,
