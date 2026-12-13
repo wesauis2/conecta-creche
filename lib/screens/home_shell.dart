@@ -162,6 +162,7 @@ class HomeShell extends StatelessWidget {
           role: profile.role,
           notificationRepository: notificationRepository,
           muralReadsRepository: muralReadsRepository,
+          userRepository: userRepository,
           childRepository: childRepository,
           presenceRepository: presenceRepository,
           mostrarAppBar: true,

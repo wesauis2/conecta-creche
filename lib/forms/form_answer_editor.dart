@@ -96,9 +96,11 @@ class FormAnswerEditor extends StatelessWidget {
                       selected: selected,
                       showCheckmark: false,
                       side: BorderSide(color: scheme.primary),
-                      selectedColor: scheme.primary,
+                      selectedColor: scheme.primaryContainer,
                       labelStyle: TextStyle(
-                        color: selected ? scheme.onPrimary : scheme.primary,
+                        color: selected
+                            ? scheme.onPrimaryContainer
+                            : scheme.primary,
                       ),
                       backgroundColor: Colors.transparent,
                       onSelected: (nowSelected) {

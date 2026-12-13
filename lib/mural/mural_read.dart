@@ -11,6 +11,12 @@ enum MuralReadChannel {
         MuralReadChannel.notification => 'notification',
       };
 
+  /// Rótulo curto para UI (lista de visualizações).
+  String get label => switch (this) {
+        MuralReadChannel.mural => 'Mural',
+        MuralReadChannel.notification => 'Notificação',
+      };
+
   static MuralReadChannel fromFirestore(String? value) {
     return switch (value) {
       'notification' => MuralReadChannel.notification,

@@ -68,6 +68,9 @@ void main() {
     expect(find.text('Evento futuro'), findsOneWidget);
     expect(find.text('Antigo'), findsOneWidget);
     expect(find.text('Ainda não liberado'), findsNothing);
+    // Chip do item + filtro da barra: rótulos de tipo distintos.
+    expect(find.text('Evento'), findsWidgets);
+    expect(find.text('Comunicado'), findsWidgets);
 
     // Compact: body truncated: location hidden until expand.
     expect(find.text('Parque'), findsNothing);
@@ -187,7 +190,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Expand também registra a leitura da gestão -> 3 leitores distintos.
-    expect(find.textContaining('lidos'), findsOneWidget);
+    expect(find.textContaining('visualizações'), findsOneWidget);
     expect(await readsRepository.countReaders(postId), 3);
   });
 
@@ -228,8 +231,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.text('Push do mural'), findsOneWidget);
+    expect(find.text('Abra o comunicado'), findsNothing);
+    expect(find.byIcon(Icons.notifications_outlined), findsWidgets);
+
     await tester.tap(find.text('Push do mural'));
     await tester.pumpAndSettle();
+
+    expect(find.text('Abra o comunicado'), findsOneWidget);
+    expect(find.text('Aviso'), findsWidgets);
 
     final id = MuralRead.docId(
       postId: postId,

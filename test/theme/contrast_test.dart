@@ -51,7 +51,7 @@ void main() {
       }
     });
 
-    testWidgets('FilterChip selecionado usa onSecondaryContainer no fill',
+    testWidgets('FilterChip selecionado contraste no secondaryContainer',
         (tester) async {
       for (final theme in [AppTheme.light, AppTheme.dark]) {
         final scheme = theme.colorScheme;
@@ -74,9 +74,70 @@ void main() {
         ).style.color;
         expect(color, isNotNull);
         expect(
+          color,
+          scheme.onSecondaryContainer,
+          reason: '${theme.brightness} FilterChip label',
+        );
+        expect(
           Contrast.meetsAaNormal(color!, scheme.secondaryContainer),
           isTrue,
           reason: '${theme.brightness} FilterChip',
+        );
+      }
+    });
+
+    test('dark secondaryContainer espelha primaryContainer claro', () {
+      final s = AppTheme.dark.colorScheme;
+      expect(s.secondaryContainer, s.primaryContainer);
+      expect(s.onSecondaryContainer, s.onPrimaryContainer);
+      expect(
+        Contrast.meetsAaNormal(s.onSecondaryContainer, s.secondaryContainer),
+        isTrue,
+      );
+    });
+
+    testWidgets('NavigationBar selecionado usa onPrimaryContainer no indicador',
+        (tester) async {
+      for (final theme in [AppTheme.light, AppTheme.dark]) {
+        final scheme = theme.colorScheme;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            home: Scaffold(
+              bottomNavigationBar: NavigationBar(
+                selectedIndex: 0,
+                destinations: const [
+                  NavigationDestination(
+                    icon: Icon(Icons.home_outlined),
+                    selectedIcon: Icon(Icons.home),
+                    label: 'Home',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.person_outline),
+                    selectedIcon: Icon(Icons.person),
+                    label: 'Perfil',
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final iconColor = IconTheme.of(
+          tester.element(find.byIcon(Icons.home)),
+        ).color;
+        expect(
+          iconColor,
+          scheme.onPrimaryContainer,
+          reason: '${theme.brightness} selected nav icon',
+        );
+        expect(
+          Contrast.meetsAaNormal(
+            scheme.onPrimaryContainer,
+            scheme.primaryContainer,
+          ),
+          isTrue,
         );
       }
     });

@@ -9,8 +9,10 @@ import '../mural/mural_repository.dart';
 import '../presence/child_repository.dart';
 import '../presence/presence_repository.dart';
 import '../mural/notification_repository.dart';
+import '../users/user_repository.dart';
 import '../users/user_role.dart';
 import 'mural_post_form_screen.dart';
+import 'mural_readers_sheet.dart';
 
 /// Timeline do mural ordenada por efetividade. Mistura posts liberados,
 /// notificações registradas e (para responsável) presenças/incidentes das
@@ -23,6 +25,7 @@ class MuralScreen extends StatefulWidget {
     this.role = UserRole.convidado,
     this.notificationRepository,
     this.muralReadsRepository,
+    this.userRepository,
     this.childRepository,
     this.presenceRepository,
     this.podePublicar = false,
@@ -35,6 +38,7 @@ class MuralScreen extends StatefulWidget {
   final UserRole role;
   final NotificationsRepository? notificationRepository;
   final MuralReadsRepository? muralReadsRepository;
+  final UserRepository? userRepository;
   final ChildRepository? childRepository;
   final PresenceRepository? presenceRepository;
   final bool podePublicar;
@@ -460,6 +464,15 @@ class _MuralScreenState extends State<MuralScreen> {
                               ? widget.muralReadsRepository!
                                   .watchReaderCount(item.post!.id)
                               : null,
+                          onReadersTap: showReadCount
+                              ? () => showMuralReadersSheet(
+                                    context: context,
+                                    postId: item.post!.id,
+                                    readsRepository:
+                                        widget.muralReadsRepository!,
+                                    userRepository: widget.userRepository,
+                                  )
+                              : null,
                         ),
                       );
                     },
@@ -484,6 +497,7 @@ class _MuralFeedTile extends StatelessWidget {
     required this.onToggle,
     this.onEdit,
     this.readerCountStream,
+    this.onReadersTap,
   });
 
   final MuralFeedItem item;
@@ -491,13 +505,14 @@ class _MuralFeedTile extends StatelessWidget {
   final VoidCallback onToggle;
   final VoidCallback? onEdit;
   final Stream<int>? readerCountStream;
+  final VoidCallback? onReadersTap;
 
   IconData get _icon => switch (item.kind) {
         MuralFeedItemKind.post =>
           item.post?.kind.icon ?? Icons.campaign_outlined,
         MuralFeedItemKind.notification => Icons.notifications_outlined,
         MuralFeedItemKind.presence => Icons.child_care_outlined,
-        MuralFeedItemKind.incident => Icons.report_problem_outlined,
+        MuralFeedItemKind.incident => Icons.warning_amber_outlined,
       };
 
   String get _kindLabel => switch (item.kind) {
@@ -507,144 +522,306 @@ class _MuralFeedTile extends StatelessWidget {
         MuralFeedItemKind.incident => 'Incidente',
       };
 
+  /// Cor de destaque por tipo (post usa o kind da publicação).
+  ({Color accent, Color container, Color onContainer}) _tones(
+    ColorScheme scheme,
+  ) {
+    return switch (item.kind) {
+      MuralFeedItemKind.post => switch (item.post?.kind) {
+          MuralPostKind.evento => (
+              accent: scheme.secondary,
+              container: scheme.secondaryContainer,
+              onContainer: scheme.onSecondaryContainer,
+            ),
+          MuralPostKind.recado => (
+              accent: scheme.tertiary,
+              container: scheme.tertiaryContainer,
+              onContainer: scheme.onTertiaryContainer,
+            ),
+          _ => (
+              accent: scheme.primary,
+              container: scheme.primaryContainer,
+              onContainer: scheme.onPrimaryContainer,
+            ),
+        },
+      MuralFeedItemKind.notification => (
+          accent: scheme.secondary,
+          container: scheme.secondaryContainer,
+          onContainer: scheme.onSecondaryContainer,
+        ),
+      MuralFeedItemKind.presence => (
+          accent: scheme.tertiary,
+          container: scheme.tertiaryContainer,
+          onContainer: scheme.onTertiaryContainer,
+        ),
+      MuralFeedItemKind.incident => (
+          accent: scheme.error,
+          container: scheme.errorContainer,
+          onContainer: scheme.onErrorContainer,
+        ),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final post = item.post;
+    final tones = _tones(scheme);
+    final isNotification = item.kind == MuralFeedItemKind.notification;
+
+    if (isNotification && !expanded) {
+      return InkWell(
+        onTap: onToggle,
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: _NotificationCollapsed(
+            title: item.title,
+            accent: tones.accent,
+          ),
+        ),
+      );
+    }
 
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
+      color: Color.alphaBlend(
+        tones.container.withValues(alpha: 0.35),
+        scheme.surface,
+      ),
       child: InkWell(
         onTap: onToggle,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  Icon(_icon, size: 18, color: scheme.primary),
-                  const SizedBox(width: 6),
-                  Text(
-                    _kindLabel,
-                    style: textTheme.labelMedium?.copyWith(
-                      color: scheme.primary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const Spacer(),
-                  Text(
-                    formatMuralDate(item.effectiveAt),
-                    style: textTheme.bodySmall
-                        ?.copyWith(color: scheme.onSurfaceVariant),
-                  ),
-                  Icon(
-                    expanded ? Icons.expand_less : Icons.expand_more,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ],
-              ),
-              if (item.showUnreleasedBadge && post != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  'Agendado · libera em ${formatMuralDateTime(post.releasedAt)}',
-                  style: textTheme.labelSmall?.copyWith(
-                    color: scheme.tertiary,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 8),
-              Text(
-                item.title,
-                style: textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w600),
-              ),
-              if (!expanded) ...[
-                const SizedBox(height: 4),
-                Text(
-                  item.body,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.bodyMedium
-                      ?.copyWith(color: scheme.onSurfaceVariant),
-                ),
-              ] else ...[
-                const SizedBox(height: 8),
-                Text(item.body),
-                if (post != null) ...[
-                  if (post.location != null && post.location!.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(Icons.place_outlined,
-                            size: 16, color: scheme.onSurfaceVariant),
-                        const SizedBox(width: 6),
-                        Expanded(child: Text(post.location!)),
-                      ],
-                    ),
-                  ],
-                  if (post.scheduleText != null &&
-                      post.scheduleText!.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(Icons.schedule_outlined,
-                            size: 16, color: scheme.onSurfaceVariant),
-                        const SizedBox(width: 6),
-                        Expanded(child: Text(post.scheduleText!)),
-                      ],
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  Text(
-                    'Liberação: ${formatMuralDateTime(post.releasedAt)}',
-                    style: textTheme.bodySmall
-                        ?.copyWith(color: scheme.onSurfaceVariant),
-                  ),
-                  Text(
-                    'Efetividade: ${formatMuralDateTime(post.effectiveAt)}',
-                    style: textTheme.bodySmall
-                        ?.copyWith(color: scheme.onSurfaceVariant),
-                  ),
-                  if (readerCountStream != null) ...[
-                    const SizedBox(height: 8),
-                    StreamBuilder<int>(
-                      stream: readerCountStream,
-                      builder: (context, snapshot) {
-                        if (!snapshot.hasData) {
-                          return const SizedBox.shrink();
-                        }
-                        final count = snapshot.data!;
-                        return Text(
-                          count == 1 ? '1 lido' : '$count lidos',
-                          style: textTheme.labelMedium?.copyWith(
-                            color: scheme.primary,
-                            fontWeight: FontWeight.w600,
+              Container(width: 5, color: tones.accent),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 14, 14, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: tones.container,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  _icon,
+                                  size: 16,
+                                  color: tones.onContainer,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  _kindLabel,
+                                  style: textTheme.labelMedium?.copyWith(
+                                    color: tones.onContainer,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        );
-                      },
-                    ),
-                  ],
-                ],
-                if (onEdit != null) ...[
-                  const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton.icon(
-                      onPressed: onEdit,
-                      icon: const Icon(Icons.edit_outlined),
-                      label: const Text('Editar'),
-                    ),
+                          const Spacer(),
+                          Text(
+                            formatMuralDate(item.effectiveAt),
+                            style: textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          Icon(
+                            expanded
+                                ? Icons.expand_less
+                                : Icons.expand_more,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ],
+                      ),
+                      if (item.showUnreleasedBadge && post != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          'Agendado · libera em ${formatMuralDateTime(post.releasedAt)}',
+                          style: textTheme.labelSmall?.copyWith(
+                            color: scheme.tertiary,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 8),
+                      Text(
+                        item.title,
+                        style: textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                      if (!expanded) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          item.body,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ] else ...[
+                        const SizedBox(height: 8),
+                        Text(item.body),
+                        if (post != null) ...[
+                          if (post.location != null &&
+                              post.location!.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  Icons.place_outlined,
+                                  size: 16,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(child: Text(post.location!)),
+                              ],
+                            ),
+                          ],
+                          if (post.scheduleText != null &&
+                              post.scheduleText!.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  Icons.schedule_outlined,
+                                  size: 16,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(child: Text(post.scheduleText!)),
+                              ],
+                            ),
+                          ],
+                          const SizedBox(height: 12),
+                          Text(
+                            'Liberação: ${formatMuralDateTime(post.releasedAt)}',
+                            style: textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          Text(
+                            'Efetividade: ${formatMuralDateTime(post.effectiveAt)}',
+                            style: textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          if (readerCountStream != null) ...[
+                            const SizedBox(height: 8),
+                            StreamBuilder<int>(
+                              stream: readerCountStream,
+                              builder: (context, snapshot) {
+                                if (!snapshot.hasData) {
+                                  return const SizedBox.shrink();
+                                }
+                                final count = snapshot.data!;
+                                final label = count == 1
+                                    ? '1 visualização'
+                                    : '$count visualizações';
+                                if (onReadersTap == null) {
+                                  return Text(
+                                    label,
+                                    style: textTheme.labelMedium?.copyWith(
+                                      color: tones.accent,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  );
+                                }
+                                return TextButton(
+                                  key: ValueKey('mural-readers-${post.id}'),
+                                  onPressed: onReadersTap,
+                                  style: TextButton.styleFrom(
+                                    padding: EdgeInsets.zero,
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    foregroundColor: tones.accent,
+                                  ),
+                                  child: Text(
+                                    label,
+                                    style: textTheme.labelMedium?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
+                        ],
+                        if (onEdit != null) ...[
+                          const SizedBox(height: 8),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton.icon(
+                              onPressed: onEdit,
+                              icon: const Icon(Icons.edit_outlined),
+                              label: const Text('Editar'),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ],
                   ),
-                ],
-              ],
+                ),
+              ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Aviso recolhido: uma linha central com sino + título.
+class _NotificationCollapsed extends StatelessWidget {
+  const _NotificationCollapsed({
+    required this.title,
+    required this.accent,
+  });
+
+  final String title;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.notifications_outlined, size: 20, color: accent),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              title,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: accent,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

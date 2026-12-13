@@ -149,4 +149,29 @@ void main() {
     expect(await repository.countReaders('post-2'), 1);
     expect(await repository.countReaders('post-x'), 0);
   });
+
+  test('listReads returns channels with lastSeenAt desc', () async {
+    final earlier = DateTime.utc(2026, 11, 2, 10);
+    final later = DateTime.utc(2026, 11, 2, 15);
+
+    await repository.recordRead(
+      postId: 'post-1',
+      uid: 'uid-a',
+      channel: MuralReadChannel.mural,
+      seenAt: earlier,
+    );
+    await repository.recordRead(
+      postId: 'post-1',
+      uid: 'uid-b',
+      channel: MuralReadChannel.notification,
+      notificationId: 'n1',
+      seenAt: later,
+    );
+
+    final reads = await repository.listReads('post-1');
+    expect(reads, hasLength(2));
+    expect(reads.first.uid, 'uid-b');
+    expect(reads.first.channel, MuralReadChannel.notification);
+    expect(reads.last.uid, 'uid-a');
+  });
 }
