@@ -116,6 +116,14 @@ void main() {
     expect(find.text('Pedro'), findsNothing);
     expect(find.text('Incidente'), findsWidgets);
     expect(find.textContaining('Rotina na semana'), findsOneWidget);
+    expect(
+      find.text('Semana 01/11/2026 -> 07/11/2026'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Resumo de hoje (02/11/2026)'),
+      findsOneWidget,
+    );
 
     await tester.tap(find.byKey(ValueKey('relatorio-child-$sofiaId')));
     await tester.pumpAndSettle();

@@ -112,7 +112,7 @@ void main() {
     testWidgets('week starts on Sunday (Dom->Sáb, one row)', (tester) async {
       await pumpScreen(tester);
 
-      // Anchored on Tue 2026-09-01: the Dom->Sáb week is 30 ago .. 5 set.
+      // Anchored on Tue 2026-09-01: the Dom->Sáb week is 30/08 .. 05/09.
       final sunday = find.byKey(const ValueKey('gestao-day-2026-08-30'));
       final tuesdayAnchor = find.byKey(const ValueKey('gestao-day-2026-09-01'));
       final saturday = find.byKey(const ValueKey('gestao-day-2026-09-05'));
@@ -137,12 +137,12 @@ void main() {
     testWidgets('‹ › shift the week by 7 days', (tester) async {
       await pumpScreen(tester);
 
-      expect(find.text('30 ago - 5 set'), findsOneWidget);
+      expect(find.text('30/08/2026 -> 05/09/2026'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Próximo'));
       await tester.pumpAndSettle();
 
-      expect(find.text('6 - 12 set'), findsOneWidget);
+      expect(find.text('06/09/2026 -> 12/09/2026'), findsOneWidget);
       // The previously selected day (2026-09-01) is no longer in view.
       expect(find.byKey(const ValueKey('gestao-day-2026-09-01')), findsNothing);
 
@@ -151,7 +151,7 @@ void main() {
       await tester.tap(find.byTooltip('Anterior'));
       await tester.pumpAndSettle();
 
-      expect(find.text('23 - 29 ago'), findsOneWidget);
+      expect(find.text('23/08/2026 -> 29/08/2026'), findsOneWidget);
     });
   });
 
@@ -164,7 +164,7 @@ void main() {
 
       expect(find.byKey(const ValueKey('gestao-month-grid')), findsOneWidget);
       expect(find.byKey(const ValueKey('gestao-week-grid')), findsNothing);
-      expect(find.text('Setembro 2026'), findsOneWidget);
+      expect(find.text('01/09/2026 -> 30/09/2026'), findsOneWidget);
       // Every day of September must be present.
       expect(find.byKey(const ValueKey('gestao-day-2026-09-30')), findsOneWidget);
     });

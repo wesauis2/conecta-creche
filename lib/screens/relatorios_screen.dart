@@ -205,12 +205,13 @@ class _RelatoriosScreenState extends State<RelatoriosScreen> {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
         Text(
-          'Semana ${_period.startDayKey} -> ${_period.endDayKey}',
+          'Semana ${PtBrDateTime.dayKey(_period.startDayKey)} -> '
+          '${PtBrDateTime.dayKey(_period.endDayKey)}',
           style: Theme.of(context).textTheme.titleSmall,
         ),
         const SizedBox(height: 4),
         Text(
-          'Resumo de hoje ($_focusDayKey)',
+          'Resumo de hoje (${PtBrDateTime.dayKey(_focusDayKey)})',
           style: Theme.of(context).textTheme.bodyMedium,
         ),
         const SizedBox(height: 12),

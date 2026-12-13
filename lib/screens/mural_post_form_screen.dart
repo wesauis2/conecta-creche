@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../mural/mural_post.dart';
 import '../mural/mural_repository.dart';
+import '../presence/presence_clock.dart';
 import '../util/pt_br_datetime.dart';
 
 /// Formulário de criar/editar publicação do mural (gestão+).
@@ -284,6 +285,7 @@ class _MuralPostFormScreenState extends State<MuralPostFormScreen> {
 }
 
 String formatMuralDateTime(DateTime value) =>
-    PtBrDateTime.dateTime(value.toLocal());
+    PtBrDateTime.dateTime(PresenceClock.asSaoPaulo(value));
 
-String formatMuralDate(DateTime value) => PtBrDateTime.date(value.toLocal());
+String formatMuralDate(DateTime value) =>
+    PtBrDateTime.date(PresenceClock.asSaoPaulo(value));

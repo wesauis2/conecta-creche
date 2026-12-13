@@ -41,14 +41,6 @@ class _DayStats {
 }
 
 const List<String> _dowLabels = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
-const List<String> _monthAbbrevs = [
-  'jan', 'fev', 'mar', 'abr', 'mai', 'jun',
-  'jul', 'ago', 'set', 'out', 'nov', 'dez',
-];
-const List<String> _monthNames = [
-  'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
-  'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
-];
 
 /// Gestão/admin's aggregate presença home: semana/mês (Dom->Sáb), calendário
 /// compacto, lista do dia com filtros Presentes/Saíram (nenhum = ambos),
@@ -257,15 +249,11 @@ class _PresenceGestaoScreenState extends State<PresenceGestaoScreen> {
   String _rangeLabel() {
     if (_view == _GestaoView.semana) {
       final days = _weekDays(_anchor);
-      final start = days.first;
-      final end = days.last;
-      if (start.month == end.month) {
-        return '${start.day} - ${end.day} ${_monthAbbrevs[end.month - 1]}';
-      }
-      return '${start.day} ${_monthAbbrevs[start.month - 1]} - '
-          '${end.day} ${_monthAbbrevs[end.month - 1]}';
+      return '${PtBrDateTime.date(days.first)} -> ${PtBrDateTime.date(days.last)}';
     }
-    return '${_monthNames[_anchor.month - 1]} ${_anchor.year}';
+    final first = DateTime(_anchor.year, _anchor.month, 1);
+    final last = DateTime(_anchor.year, _anchor.month + 1, 0);
+    return '${PtBrDateTime.date(first)} -> ${PtBrDateTime.date(last)}';
   }
 
   Future<void> _openArrival() async {
