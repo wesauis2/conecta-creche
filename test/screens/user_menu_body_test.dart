@@ -30,6 +30,7 @@ void main() {
     VoidCallback? onOpenClasses,
     VoidCallback? onOpenProfile,
     VoidCallback? onSignOut,
+    ValueChanged<UserRole>? onPreviewRole,
     ThemeController? themeController,
   }) async {
     final profile = _profile(role);
@@ -56,6 +57,7 @@ void main() {
             onOpenProfile: onOpenProfile ?? () {},
             themeController: themeController ?? ThemeController(),
             onSignOut: onSignOut ?? () {},
+            onPreviewRole: onPreviewRole,
           ),
         ),
       ),
@@ -142,5 +144,27 @@ void main() {
     await tester.tap(find.text('Auto'));
     await tester.pumpAndSettle();
     expect(theme.mode, ThemeMode.system);
+  });
+
+  testWidgets('admin vê chips Ver como e dispara onPreviewRole', (tester) async {
+    UserRole? previewed;
+    await pumpMenu(
+      tester,
+      role: UserRole.admin,
+      onPreviewRole: (role) => previewed = role,
+    );
+
+    expect(find.text('Ver como'), findsOneWidget);
+    expect(find.text('Cuidador'), findsWidgets);
+    expect(find.text('Gestor'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Cuidador'));
+    expect(previewed, UserRole.cuidador);
+  });
+
+  testWidgets('não-admin não vê Ver como', (tester) async {
+    await pumpMenu(tester, role: UserRole.gestao);
+
+    expect(find.text('Ver como'), findsNothing);
   });
 }

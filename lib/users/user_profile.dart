@@ -34,4 +34,20 @@ class UserProfile {
   bool get isPendingApproval => role == UserRole.convidado;
 
   bool get canManageUsers => role.canManageUsers;
+
+  UserProfile copyWith({
+    String? uid,
+    UserRole? role,
+    String? email,
+    String? displayName,
+    String? photoUrl,
+  }) {
+    return UserProfile(
+      uid: uid ?? this.uid,
+      role: role ?? this.role,
+      email: email ?? this.email,
+      displayName: displayName ?? this.displayName,
+      photoUrl: photoUrl ?? this.photoUrl,
+    );
+  }
 }

@@ -43,8 +43,13 @@ class _UsersScreenState extends State<UsersScreen> {
 
   List<UserProfile> _filterUsers(List<UserProfile> users) {
     final query = _searchQuery.trim().toLowerCase();
+    final viewerRole = widget.profile.role;
     return users.where((user) {
-      if (user.role != _selectedFilter) {
+      if (!matchesManagedUserFilter(
+        userRole: user.role,
+        filter: _selectedFilter,
+        viewerRole: viewerRole,
+      )) {
         return false;
       }
       if (query.isEmpty) {

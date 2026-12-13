@@ -31,7 +31,10 @@ import 'users_screen.dart';
 /// Post-login shell: bottom tabs by role (default = profile focus) and a
 /// Menu tab with account + sitemap. Presença keeps [PresenceHomeBody];
 /// empty modules use placeholders until their features land.
-class HomeShell extends StatelessWidget {
+///
+/// Admin pode trocar o papel efetivo em memória pelo Menu ("Ver como") sem
+/// gravar no Firestore.
+class HomeShell extends StatefulWidget {
   const HomeShell({
     super.key,
     required this.profile,
@@ -61,75 +64,108 @@ class HomeShell extends StatelessWidget {
   final MuralReadsRepository muralReadsRepository;
   final ThemeController themeController;
 
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> {
+  /// Só usado quando [widget.profile.role] é admin; `null` = papel real.
+  UserRole? _rolePreview;
+
+  bool get _canPreviewRoles => widget.profile.role == UserRole.admin;
+
+  UserProfile get _effectiveProfile {
+    final preview = _rolePreview;
+    if (!_canPreviewRoles || preview == null) {
+      return widget.profile;
+    }
+    return widget.profile.copyWith(role: preview);
+  }
+
+  void _setRolePreview(UserRole role) {
+    if (!_canPreviewRoles) {
+      return;
+    }
+    setState(() {
+      _rolePreview = role == widget.profile.role ? null : role;
+    });
+  }
+
   void _openProfile(BuildContext context) {
+    final profile = _effectiveProfile;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (context) => UserProfileScreen(
           profile: profile,
-          authService: authService,
-          userRepository: userRepository,
+          authService: widget.authService,
+          userRepository: widget.userRepository,
         ),
       ),
     );
   }
 
   void _openUsers(BuildContext context) {
+    final profile = _effectiveProfile;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (context) => UsersScreen(
           profile: profile,
-          userRepository: userRepository,
-          childRepository: childRepository,
+          userRepository: widget.userRepository,
+          childRepository: widget.childRepository,
         ),
       ),
     );
   }
 
   void _openChildren(BuildContext context) {
+    final profile = _effectiveProfile;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (context) => ChildrenScreen(
           profile: profile,
-          childRepository: childRepository,
-          userRepository: userRepository,
-          levelRepository: levelRepository,
-          classRepository: classRepository,
+          childRepository: widget.childRepository,
+          userRepository: widget.userRepository,
+          levelRepository: widget.levelRepository,
+          classRepository: widget.classRepository,
         ),
       ),
     );
   }
 
   void _openForms(BuildContext context) {
+    final profile = _effectiveProfile;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (context) => FormQuestionsScreen(
           profile: profile,
-          formQuestionRepository: formQuestionRepository,
+          formQuestionRepository: widget.formQuestionRepository,
         ),
       ),
     );
   }
 
   void _openLevels(BuildContext context) {
+    final profile = _effectiveProfile;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (context) => LevelsScreen(
           profile: profile,
-          levelRepository: levelRepository,
+          levelRepository: widget.levelRepository,
         ),
       ),
     );
   }
 
   void _openClasses(BuildContext context) {
+    final profile = _effectiveProfile;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (context) => ClassesScreen(
           profile: profile,
-          classRepository: classRepository,
-          levelRepository: levelRepository,
-          childRepository: childRepository,
-          userRepository: userRepository,
+          classRepository: widget.classRepository,
+          levelRepository: widget.levelRepository,
+          childRepository: widget.childRepository,
+          userRepository: widget.userRepository,
         ),
       ),
     );
@@ -140,14 +176,15 @@ class HomeShell extends StatelessWidget {
     ShellModule module,
     void Function(ShellModule) selectModule,
   ) {
+    final profile = _effectiveProfile;
     switch (module) {
       case ShellModule.presenca:
         return PresenceHomeBody(
           profile: profile,
-          childRepository: childRepository,
-          presenceRepository: presenceRepository,
-          formQuestionRepository: formQuestionRepository,
-          userRepository: userRepository,
+          childRepository: widget.childRepository,
+          presenceRepository: widget.presenceRepository,
+          formQuestionRepository: widget.formQuestionRepository,
+          userRepository: widget.userRepository,
         );
       case ShellModule.mural:
         final greetingName = profile.displayName?.trim();
@@ -157,29 +194,29 @@ class HomeShell extends StatelessWidget {
                 : 'Bem-vindo ao Conecta Creche')
             : null;
         return MuralScreen(
-          repository: muralRepository,
+          repository: widget.muralRepository,
           authorUid: profile.uid,
           role: profile.role,
-          notificationRepository: notificationRepository,
-          muralReadsRepository: muralReadsRepository,
-          userRepository: userRepository,
-          childRepository: childRepository,
-          presenceRepository: presenceRepository,
+          notificationRepository: widget.notificationRepository,
+          muralReadsRepository: widget.muralReadsRepository,
+          userRepository: widget.userRepository,
+          childRepository: widget.childRepository,
+          presenceRepository: widget.presenceRepository,
           mostrarAppBar: true,
           saudacao: greeting,
           podePublicar: profile.role.canPublishMural,
         );
       case ShellModule.incidentes:
         return IncidentesScreen(
-          presenceRepository: presenceRepository,
-          childRepository: childRepository,
-          userRepository: userRepository,
+          presenceRepository: widget.presenceRepository,
+          childRepository: widget.childRepository,
+          userRepository: widget.userRepository,
         );
       case ShellModule.relatorios:
         return RelatoriosScreen(
           responsibleUid: profile.uid,
-          childRepository: childRepository,
-          presenceRepository: presenceRepository,
+          childRepository: widget.childRepository,
+          presenceRepository: widget.presenceRepository,
         );
       case ShellModule.menu:
         final tabs = shellTabsFor(profile.role);
@@ -205,8 +242,9 @@ class HomeShell extends StatelessWidget {
                 ? () => _openClasses(context)
                 : null,
             onOpenProfile: () => _openProfile(context),
-            themeController: themeController,
-            onSignOut: authService.signOut,
+            themeController: widget.themeController,
+            onSignOut: widget.authService.signOut,
+            onPreviewRole: _canPreviewRoles ? _setRolePreview : null,
           ),
         );
     }
@@ -214,6 +252,7 @@ class HomeShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final profile = _effectiveProfile;
     final tabs = shellTabsFor(profile.role);
     if (tabs.isEmpty) {
       return const Scaffold(
@@ -223,6 +262,7 @@ class HomeShell extends StatelessWidget {
 
     return _MediaRecoveryHint(
       child: RoleShellView(
+        key: ValueKey(profile.role),
         tabs: tabs,
         initialIndex: defaultShellTabIndex(profile.role),
         buildBody: _buildModule,

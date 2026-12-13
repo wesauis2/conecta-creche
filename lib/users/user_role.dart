@@ -62,4 +62,25 @@ enum UserRole {
         UserRole.gestao => 'Gestor',
         _ => label,
       };
+
+  /// Papéis que o admin pode assumir em memória no Menu (debug / preview).
+  static const previewRoles = <UserRole>[
+    UserRole.responsavel,
+    UserRole.cuidador,
+    UserRole.gestao,
+    UserRole.admin,
+  ];
+}
+
+/// Filtro de listagens de usuários: o papel pedido, e - se quem vê é admin -
+/// também os admins (para o próprio admin aparecer no resultado).
+bool matchesManagedUserFilter({
+  required UserRole userRole,
+  required UserRole filter,
+  required UserRole viewerRole,
+}) {
+  if (userRole == filter) {
+    return true;
+  }
+  return viewerRole == UserRole.admin && userRole == UserRole.admin;
 }

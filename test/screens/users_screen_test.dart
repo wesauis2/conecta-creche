@@ -114,4 +114,69 @@ void main() {
     expect(find.text('João Cuidador'), findsOneWidget);
     expect(find.byIcon(Icons.link), findsNothing);
   });
+
+  testWidgets('admin listing responsáveis also sees themselves', (tester) async {
+    final admin = _profile(UserRole.admin);
+    await _seedUser(
+      firestore,
+      uid: admin.uid,
+      role: UserRole.admin,
+      displayName: 'Admin Debug',
+    );
+    await _seedUser(
+      firestore,
+      uid: 'resp-1',
+      role: UserRole.responsavel,
+      displayName: 'Maria Responsável',
+    );
+
+    await tester.pumpWidget(
+      _wrap(
+        UsersScreen(
+          profile: admin,
+          userRepository: userRepository,
+          childRepository: childRepository,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Responsável'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Maria Responsável'), findsOneWidget);
+    expect(find.text('Admin Debug'), findsOneWidget);
+  });
+
+  testWidgets('gestão listing responsáveis does not see admins', (tester) async {
+    await _seedUser(
+      firestore,
+      uid: 'admin-1',
+      role: UserRole.admin,
+      displayName: 'Admin Debug',
+    );
+    await _seedUser(
+      firestore,
+      uid: 'resp-1',
+      role: UserRole.responsavel,
+      displayName: 'Maria Responsável',
+    );
+
+    await tester.pumpWidget(
+      _wrap(
+        UsersScreen(
+          profile: _profile(UserRole.gestao),
+          userRepository: userRepository,
+          childRepository: childRepository,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Responsável'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Maria Responsável'), findsOneWidget);
+    expect(find.text('Admin Debug'), findsNothing);
+  });
 }

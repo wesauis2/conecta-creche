@@ -79,4 +79,55 @@ void main() {
       expect(UserRole.convidado.canAdminPresence, isFalse);
     });
   });
+
+  group('matchesManagedUserFilter', () {
+    test('keeps the selected role for any viewer', () {
+      expect(
+        matchesManagedUserFilter(
+          userRole: UserRole.responsavel,
+          filter: UserRole.responsavel,
+          viewerRole: UserRole.gestao,
+        ),
+        isTrue,
+      );
+      expect(
+        matchesManagedUserFilter(
+          userRole: UserRole.cuidador,
+          filter: UserRole.responsavel,
+          viewerRole: UserRole.gestao,
+        ),
+        isFalse,
+      );
+    });
+
+    test('admin viewer also sees admins in any filter', () {
+      expect(
+        matchesManagedUserFilter(
+          userRole: UserRole.admin,
+          filter: UserRole.responsavel,
+          viewerRole: UserRole.admin,
+        ),
+        isTrue,
+      );
+      expect(
+        matchesManagedUserFilter(
+          userRole: UserRole.admin,
+          filter: UserRole.cuidador,
+          viewerRole: UserRole.admin,
+        ),
+        isTrue,
+      );
+    });
+
+    test('non-admin viewer does not see admins outside Admin filter', () {
+      expect(
+        matchesManagedUserFilter(
+          userRole: UserRole.admin,
+          filter: UserRole.responsavel,
+          viewerRole: UserRole.gestao,
+        ),
+        isFalse,
+      );
+    });
+  });
 }

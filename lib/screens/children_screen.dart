@@ -155,6 +155,7 @@ class _ChildrenScreenState extends State<ChildrenScreen> {
         userRepository: userRepository,
         initiallySelected: child.responsibleUids.toSet(),
         childName: child.name,
+        viewerRole: widget.profile.role,
       ),
     );
 
@@ -676,11 +677,13 @@ class _SelectResponsiblesDialog extends StatefulWidget {
     required this.userRepository,
     required this.initiallySelected,
     required this.childName,
+    required this.viewerRole,
   });
 
   final UserRepository userRepository;
   final Set<String> initiallySelected;
   final String childName;
+  final UserRole viewerRole;
 
   @override
   State<_SelectResponsiblesDialog> createState() =>
@@ -770,7 +773,13 @@ class _SelectResponsiblesDialogState extends State<_SelectResponsiblesDialog> {
 
                   final query = _query.trim().toLowerCase();
                   final responsaveis = snapshot.data!
-                      .where((user) => user.role == UserRole.responsavel)
+                      .where(
+                        (user) => matchesManagedUserFilter(
+                          userRole: user.role,
+                          filter: UserRole.responsavel,
+                          viewerRole: widget.viewerRole,
+                        ),
+                      )
                       .where((user) {
                         if (query.isEmpty) {
                           return true;

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../shell/shell_tabs.dart';
 import '../theme/theme_controller.dart';
 import '../users/user_profile.dart';
+import '../users/user_role.dart';
 
 /// Menu do usuário: identidade + sitemap (tabs + telas auxiliares + sair).
 class UserMenuBody extends StatelessWidget {
@@ -19,6 +20,7 @@ class UserMenuBody extends StatelessWidget {
     this.onOpenForms,
     this.onOpenLevels,
     this.onOpenClasses,
+    this.onPreviewRole,
   });
 
   final UserProfile profile;
@@ -35,6 +37,9 @@ class UserMenuBody extends StatelessWidget {
   final VoidCallback? onOpenForms;
   final VoidCallback? onOpenLevels;
   final VoidCallback? onOpenClasses;
+
+  /// Admin real: troca o papel efetivo em memória (não grava no Firestore).
+  final ValueChanged<UserRole>? onPreviewRole;
 
   @override
   Widget build(BuildContext context) {
@@ -60,6 +65,35 @@ class UserMenuBody extends StatelessWidget {
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
+          ),
+        ],
+        if (onPreviewRole != null) ...[
+          const SizedBox(height: 20),
+          Text(
+            'Ver como',
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Só em memória · não altera o papel no Firestore',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final role in UserRole.previewRoles)
+                ChoiceChip(
+                  label: Text(role.filterLabel),
+                  selected: profile.role == role,
+                  onSelected: (_) => onPreviewRole!(role),
+                ),
+            ],
           ),
         ],
         const SizedBox(height: 24),
